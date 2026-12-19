@@ -94,29 +94,60 @@ export function RoundCall({ p, busy, onCall }: { p: PersonView; busy: boolean; o
   );
 }
 
-/** Speak a question in Hindi instead of typing it. Hidden where the browser cannot do it. */
-export function MicButton({ onText, label }: { onText: (t: string) => void; label: string }) {
+const apple = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const MIC_HELP: Record<string, () => string> = {
+  "not-allowed": () => (apple() ? "Mic band hai. Safari ke address bar mein aA dabao, Website Settings mein Microphone ko Allow karo." : "Mic band hai. Browser mein is site ko mic ki permission do."),
+  "service-not-allowed": () => (apple() ? "iPhone ki Settings mein General, phir Keyboard, phir Enable Dictation on karo. Ya keyboard wala mic dabao." : "Yahan bolna kaam nahi kar raha. Keyboard wala mic dabao."),
+  "audio-capture": () => "Mic nahi mila. Sawaal likh do.",
+  network: () => "Internet check karo, phir dobara bolo.",
+  "no-speech": () => "Kuch sunai nahi diya. Mic dabakar dobara bolo.",
+};
+
+/**
+ * Speak a question in Hindi instead of typing it. Hidden where the browser cannot do it.
+ * Safari often never notices that the person has finished, so silence is timed here and the words are shown as they come.
+ */
+export function MicButton({ onText, onNote, label }: { onText: (t: string) => void; onNote: (t: string) => void; label: string }) {
   const [can, setCan] = useState(false);
   const [on, setOn] = useState(false);
-  const rec = useRef<any>(null);
+  const stop = useRef<(() => void) | null>(null);
   useEffect(() => {
     setCan("webkitSpeechRecognition" in window || "SpeechRecognition" in window);
-    return () => rec.current?.abort?.();
+    return () => stop.current?.();
   }, []);
   if (!can) return null;
+
+  function start() {
+    const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const r = new R();
+    let quiet: ReturnType<typeof setTimeout>, heard = "", trouble = "", over = false;
+    const end = () => {
+      if (over) return;
+      over = true; stop.current = null;
+      clearTimeout(quiet); setOn(false);
+      onNote(heard ? "" : (MIC_HELP[trouble] ?? MIC_HELP["no-speech"])());
+    };
+    // Asks for the last words, and does not wait forever if the browser never says it has stopped.
+    const finish = () => { clearTimeout(quiet); try { r.stop(); } catch { /* already stopped */ } quiet = setTimeout(() => { try { r.abort(); } catch { /* gone */ } end(); }, 1500); };
+    const wait = (ms: number) => { clearTimeout(quiet); quiet = setTimeout(finish, ms); };
+    r.lang = "hi-IN";
+    r.interimResults = true;
+    r.onresult = (e: any) => {
+      if (over) return;
+      const t = Array.from(e.results as ArrayLike<any>, (x) => x[0].transcript).join(" ").replace(/\s+/g, " ").trim();
+      if (!t) return;
+      if (t !== heard) { heard = t; onText(t); wait(1800); }
+    };
+    r.onerror = (e: any) => { trouble = e.error; if (e.error !== "no-speech") end(); };
+    r.onend = end;
+    (document.activeElement as HTMLElement | null)?.blur?.(); // an open keyboard can hold the mic on iPhone
+    stop.current = finish;
+    try { r.start(); } catch { trouble = "service-not-allowed"; return end(); }
+    setOn(true); onNote("Sun rahi hai. Ab bolo.");
+    wait(9000);
+  }
+
   return (
-    <button
-      type="button" className={`ghost ${on ? "live" : ""}`} aria-label={on ? "Sun raha hai" : label} title={label}
-      onClick={() => {
-        if (on) return rec.current?.stop();
-        const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        const r = (rec.current = new R());
-        r.lang = "hi-IN";
-        r.onresult = (e: any) => onText(e.results[0][0].transcript);
-        r.onend = r.onerror = () => setOn(false);
-        r.start();
-        setOn(true);
-      }}
-    ><Icon n="mic" /></button>
+    <button type="button" className={`ghost ${on ? "live" : ""}`} aria-label={on ? "Bas, ho gaya" : label} title={label} onClick={() => (on ? stop.current?.() : start())}><Icon n="mic" /></button>
   );
 }

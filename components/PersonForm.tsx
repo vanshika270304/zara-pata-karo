@@ -31,6 +31,7 @@ export default function PersonForm({ person, onDone, onCancel }: {
   const [asker, setAsker] = useState(person?.asker ?? "");
   const [askAsker, setAskAsker] = useState(!!person);
   const [questions, setQuestions] = useState<string[]>(() => (person?.questions ?? [""]).map(show));
+  const [heard, setHeard] = useState("");
   const [two, setTwo] = useState(false);
   const [allIdeas, setAllIdeas] = useState(false);
   const [schedule, setSchedule] = useState<Schedule>(person?.schedule ?? { type: "tap" });
@@ -141,12 +142,13 @@ export default function PersonForm({ person, onDone, onCancel }: {
             {questions.map((q, i) => (
               <div className="q" key={i}>
                 <input value={q} onChange={(e) => setQ(i, e.target.value)} placeholder="Sawaal likho ya bolo" maxLength={160} aria-label={`Sawaal ${i + 1}`} required={i === 0} ref={i === 0 ? ownRef : undefined} />
-                <MicButton label="Sawaal bolo" onText={(t) => setQ(i, show(t))} />
+                <MicButton label="Sawaal bolo" onText={(t) => setQ(i, show(t))} onNote={setHeard} />
                 {questions.length > 1 && <button type="button" className="ghost" aria-label={`Sawaal ${i + 1} hatao`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><Icon n="x" /></button>}
               </div>
             ))}
             {!empty && questions.length < 4 && <button type="button" className="add-q" onClick={() => setQuestions([...questions, ""])}><Icon n="plus" /> Ek aur sawaal</button>}
           </div>
+        {heard && <p className="hint when" role="status">{heard}</p>}
         {!person && (
           <div className="chips ideas">
             {(allIdeas ? IDEAS : IDEAS.slice(0, 5)).map((x) => <button type="button" key={x.label} aria-pressed={questions[0] === show(x.questions[0])} onClick={() => pickIdea(x)}>{x.label}</button>)}
