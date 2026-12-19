@@ -1,5 +1,5 @@
 // Turns on real calls on the Vercel link: npm run go-live
-// Sends the calling key from .env.local and a new PIN to Vercel, deploys, and starts the every-minute timer.
+// Sends the calling key from .env.local and a new PIN to Vercel, and deploys. The app then starts its own every-minute timer (lib/timer.ts).
 // Nothing secret is printed or written to a file.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -9,12 +9,12 @@ const URL_ = "https://zara-pata-karo.vercel.app";
 const PROJECT = "zara-pata-karo";
 const env = process.env;
 
-function run(args, { input, show, extra } = {}) {
+function run(args, { input } = {}) {
   return new Promise((ok, no) => {
     // One fixed string: every part is written in this file, never typed by anyone.
-    const p = spawn(`vercel ${args}`, { shell: true, env: { ...env, ...extra }, stdio: ["pipe", show ? "inherit" : "pipe", show ? "inherit" : "pipe"] });
+    const p = spawn(`vercel ${args}`, { shell: true, stdio: "pipe" });
     let out = "";
-    p.stdout?.on("data", (d) => (out += d)); p.stderr?.on("data", (d) => (out += d));
+    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d));
     p.stdin.end(input ?? "");
     p.on("error", no);
     p.on("close", (code) => (code === 0 ? ok(out) : no(new Error(`"vercel ${args.split(" ").slice(0, 3).join(" ")}" did not work. Nothing else was changed after this step.`))));
@@ -65,11 +65,15 @@ try {
 
   console.log("2 of 3  Putting the app online (about a minute)");
   await run("deploy --prod --yes --non-interactive");
-  const s = await (await fetch(`${URL_}/api/state`, { method: "POST", body: "{}" })).json();
+  // The link can answer from the old version for a few seconds after a deploy.
+  let s = {};
+  for (const end = Date.now() + 90_000; Date.now() < end; await new Promise((r) => setTimeout(r, 1500))) {
+    s = await fetch(`${URL_}/api/state`, { method: "POST", body: "{}" }).then((r) => r.json()).catch(() => ({}));
+    if (s.mode === "halloo" && !s.missing?.length) break;
+  }
   if (s.mode !== "halloo" || s.missing?.length) throw new Error(`The link is not ready for real calls yet. Still missing: ${s.missing?.join(", ") || "unknown"}`);
 
-  console.log("3 of 3  Starting the timer for automatic calls");
-  await run("env run -e production -- node scripts/timer.mjs", { extra: { TIMER_URL: `${URL_}/api/cron`, TIMER_SECRET: timer } });
+  console.log("3 of 3  Checking the timer for automatic calls");
   const c = await fetch(`${URL_}/api/cron`, { headers: { Authorization: `Bearer ${timer}` } });
   if (!c.ok) throw new Error("Calls work, but the timer was refused. Automatic calls need the app open for now.");
 

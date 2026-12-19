@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { databaseUrl } from "./config.ts";
+import { ensureTimer } from "./timer.ts";
 
 type Row = Record<string, any>;
 export interface Db { q<T = Row>(text: string, params?: unknown[]): Promise<T[]> }
@@ -55,6 +56,7 @@ async function open(): Promise<Db> {
     db = { q: async (t, p = []) => (await pg.query(t, p as any[])).rows as any };
   }
   for (const s of SCHEMA) await db.q(s);
+  await ensureTimer(db);
   return db;
 }
 
