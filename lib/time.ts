@@ -35,6 +35,12 @@ export function dueSlot(s: Schedule, setAt: number, now: number): number | null 
 }
 
 /** The next time a call will go out on its own. */
+/** "3:40 pm", or "Kal 12:10 am" when it falls on the next day. */
+export function sayTime(ms: number, now: number): string {
+  const t = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(ms);
+  return istDayStart(ms) > istDayStart(now) ? `Kal ${t}` : t;
+}
+
 export function nextSlot(s: Schedule, now: number): number | null {
   if (s.type === "tap") return null;
   if (s.type === "once") return s.atMs > now ? s.atMs : null;

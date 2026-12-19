@@ -1,5 +1,6 @@
 import type { Answer, Call, Extracted, Outcome, Person, Result } from "./types.ts";
-import { isVague, soundsDangerous } from "./hindi.ts";
+import { asksWhen, isVague, soundsDangerous, waitMinutes } from "./hindi.ts";
+import { sayTime } from "./time.ts";
 
 type Ended = Extract<Outcome, { state: "ended" }>;
 
@@ -11,7 +12,7 @@ const count = (n?: number | null) => (typeof n === "number" && Number.isFinite(n
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Turns what the voice agent reported into the one line shown on screen. All the maths happens here, never in the call. */
-export function buildResult(person: Person, o: Ended, lastTotal: number | null): Result {
+export function buildResult(person: Person, o: Ended, lastTotal: number | null, endedAt = Date.now()): Result {
   const x = o.extracted;
   const answers: Answer[] = person.questions.map((q, i) => ({ q, a: said(x.answers?.[i]) }));
   const notes: string[] = [];
@@ -33,6 +34,15 @@ export function buildResult(person: Person, o: Ended, lastTotal: number | null):
 
   const main = answers[0];
   const vague = !main?.a || isVague(main.q, `${main.a} ${said(x.summary)}`);
+  if (x.clear && !vague && asksWhen(main.q)) {
+    // "2 ghante" read an hour later would mislead, so the screen gives the time itself.
+    const wait = waitMinutes(main.a);
+    if (wait !== null) {
+      const at = Math.round((endedAt + wait * 60_000) / 300_000) * 300_000;
+      notes.unshift(`Unhone kaha: "${main.a}"`);
+      return { ...base, severity: "ok", headline: `Lagbhag ${sayTime(at, endedAt)} tak` };
+    }
+  }
   if (x.clear && !vague) return { ...base, severity: "ok", headline: cap(said(x.summary) || main.a) };
   if (o.result === "busy_person") return { ...base, severity: "unclear", headline: "Abhi busy hain. Baad mein baat karenge." };
   const heard = words || main?.a;

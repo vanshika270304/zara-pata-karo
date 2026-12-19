@@ -9,7 +9,7 @@ delete process.env.DATABASE_URL;
 delete process.env.VERCEL;
 
 const { dueSlot, nextSlot } = await import("../lib/time.ts");
-const { isVague, openingLine, soundsDangerous, spokenName, toHindi } = await import("../lib/hindi.ts");
+const { waitMinutes, isVague, openingLine, soundsDangerous, spokenName, toHindi } = await import("../lib/hindi.ts");
 const { cleanPhone, readPerson } = await import("../lib/validate.ts");
 const { buildResult } = await import("../lib/result.ts");
 const { readHallooRun } = await import("../lib/providers/halloo.ts");
@@ -116,6 +116,19 @@ describe("result", () => {
     assert.equal(r.severity, "emergency");
   });
   const mill = person({ kind: "mill", questions: ["मिल?", "कितने?"] });
+  test("a wait becomes a clock time, and anything unsure stays as said", () => {
+    const yes: [string, number][] = [["लगभग दो घंटे", 120], ["Lagbhag 2 ghante", 120], ["20 minute mein", 20], ["आधे घंटे में", 30], ["dedh ghanta", 90],
+      ["ek ghanta 20 minute", 80], ["साढ़े तीन घंटे", 210], ["सवा घंटा", 75], ["paune do ghante", 105], ["२ घंटे।", 120], ["1.5 ghante", 90]];
+    for (const [a, m] of yes) assert.equal(waitMinutes(a), m, a);
+    for (const a of ["दो तीन घंटे", "10-15 minute", "2 ghante late hai", "दो घंटे पहले", "do ghante baad niklunga", "5 baje", "kal", "thodi der", "ghante bhar", "2 ghante mein nahi"])
+      assert.equal(waitMinutes(a), null, a);
+    const at = ist("2026-12-19T13:39");
+    const when = { ...person(), questions: ["आज माल कितने बजे तक आएगा?"] };
+    const r = buildResult(when, ended({ clear: true, answers: ["लगभग दो घंटे"], summary: "आज माल लगभग दो घंटे में आएगा" }), null, at);
+    assert.deepEqual([r.headline, r.severity, r.notes[0]], ["Lagbhag 3:40 pm tak", "ok", 'Unhone kaha: "लगभग दो घंटे"']);
+    const late = buildResult(when, ended({ clear: true, answers: ["2 ghante"] }), null, ist("2026-12-19T22:30"));
+    assert.equal(late.headline, "Lagbhag Kal 12:30 am tak");
+  });
   test("mill: total, change, and the count never goes down", () => {
     const ok = buildResult(mill, ended({ millRunning: true, piecesTotal: 350 }), 305);
     assert.deepEqual([ok.severity, ok.delta, ok.total, ok.headline], ["ok", 45, 350, "350 piece, mill chal rahi hai"]);
@@ -166,7 +179,7 @@ describe("engine, against a real database in memory", () => {
     await nextTick();
     const h = await history("tap");
     assert.equal(h.length, 1);
-    assert.equal(h[0].result?.headline, "20 minute mein aa raha hai");
+    assert.match(h[0].result?.headline ?? "", /^Lagbhag (Kal )?\d+:\d\d [ap]m tak$/);
   });
 
   test("a scheduled time is called once, however often the timer runs", async () => {

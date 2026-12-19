@@ -148,7 +148,7 @@ export default function App() {
                   : p.last ? <span className="ans">{headlineOf(p.last)}</span>
                   : <span className="ans quiet" lang="hi">{p.questions[0]}</span>}
                 {!p.active && (p.last || p.nextAt) && (
-                  <small>{[p.last && when(p.last.finished_at!), p.retryAt ? `${when(p.retryAt)} par phir try` : p.nextAt && `Agla call ${when(p.nextAt)}`].filter(Boolean).join(" · ")}</small>
+                  <small>{[p.last && when(p.last.finished_at!), p.retryAt ? `${when(p.retryAt)} par phir try` : p.nextAt && `Agli call apne aap, ${when(p.nextAt)}`].filter(Boolean).join(" · ")}</small>
                 )}
               </span>
             </a>

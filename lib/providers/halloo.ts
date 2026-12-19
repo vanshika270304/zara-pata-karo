@@ -21,6 +21,12 @@ function readLines(run: any): Line[] {
   return out;
 }
 
+/** Only for our own calls: a steady voice (the "conversation" ones laugh and act) and less random replies. */
+const models = () => ({
+  llm: { settings: { temperature: 0.2 } },
+  tts: { settings: { voice: process.env.HALLOO_VOICE?.trim() || "ritu_hi_customer_utility" } },
+});
+
 /** Pure, so the odd cases can be tested without calling anyone. */
 export function readHallooRun(run: any, callId: string): Outcome {
   const g = run.gathered_context ?? {};
@@ -54,7 +60,7 @@ export const halloo: CallProvider = {
   async start({ callId, phone, context }) {
     const res = await http(`${base()}/api/v1/public/agent/${encodeURIComponent(process.env.HALLOO_TRIGGER_PATH!.trim())}`, {
       method: "POST", headers: headers(),
-      body: JSON.stringify({ phone_number: `+91${phone}`, initial_context: { ...context, call_ref: callId } }),
+      body: JSON.stringify({ phone_number: `+91${phone}`, initial_context: { ...context, call_ref: callId }, model_overrides: models() }),
     });
     const body: any = await res.json().catch(() => ({}));
     if (!res.ok || !body.workflow_run_id) {

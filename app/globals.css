@@ -148,7 +148,7 @@ input::placeholder { color: #76837e; }
 .num { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .num::placeholder { font-size: 1.0625rem; }
 .q .field { padding-left: 0; } .pick { color: var(--green); background: var(--tint); margin-right: 4px; }
 .gap { margin-top: 12px; }
-.more { min-height: 46px; color: var(--soft); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #b9c5c0; margin-top: -14px; }
+.when { margin-top: 10px; }
 .first { padding: 0; gap: 24px; } .first .sticky { position: static; background: none; }
 .empty { display: grid; gap: 14px; padding: 12vh 4px 0; color: var(--soft); max-width: 440px; }
 .lead { font-size: clamp(1.75rem, 8vw, 2.25rem); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; color: var(--ink); }

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "build:test": "node scripts/build-test.mjs",
     "test:live": "npm run build:test && node tests/live-mode.mjs",
-    "setup:bolna": "node --env-file=.env.local scripts/setup-bolna.mjs"
+    "setup:bolna": "node --env-file=.env.local scripts/setup-bolna.mjs",
+    "test:agent": "node --env-file=.env.local --import tsx tests/agent-replay.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

@@ -96,6 +96,44 @@ export function isVague(question: string, answer: string): boolean {
   return VAGUE.some((r) => r.test(a)) || a.split(/\s+/).length <= 3;
 }
 
+const NUM: Record<string, number> = {
+  aadha: 0.5, aadhe: 0.5, adha: 0.5, adhe: 0.5, "आधा": 0.5, "आधे": 0.5, dedh: 1.5, "डेढ़": 1.5, dhai: 2.5, "ढाई": 2.5,
+  ek: 1, "एक": 1, do: 2, "दो": 2, teen: 3, tin: 3, "तीन": 3, char: 4, chaar: 4, "चार": 4, paanch: 5, panch: 5, "पाँच": 5, "पांच": 5,
+  chhe: 6, che: 6, "छह": 6, "छः": 6, saat: 7, "सात": 7, aath: 8, "आठ": 8, nau: 9, "नौ": 9, das: 10, "दस": 10, pandrah: 15, "पंद्रह": 15, "पन्द्रह": 15,
+  bees: 20, bis: 20, "बीस": 20, pachchis: 25, pachees: 25, "पच्चीस": 25, tees: 30, tis: 30, "तीस": 30, chalis: 40, "चालीस": 40,
+  paintalis: 45, "पैंतालीस": 45, pachas: 50, "पचास": 50,
+};
+/**
+ * "लगभग दो घंटे" is 120. Null unless it is plainly one wait from now, because a wrong time is worse than none:
+ * ranges, "late hai", "pehle" and leaving times are left as they were said.
+ */
+export function waitMinutes(answer: string): number | null {
+  const a = answer.normalize("NFC").toLowerCase().replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966));
+  if (/pehle|pahle|पहले|\blate\b|लेट|देर से|der se|nik[a]?l|निक[ल]|baje|बजे|nahi|नहीं|\bkal\b|कल|parso|परसों/.test(a)) return null;
+  const words = a.split(/[\s,।.?!]+(?=\D|$)|\s+/).filter(Boolean);
+  let total = 0, found = false, n: number | null = null, extra: "sadhe" | "sawa" | "paune" | null = null;
+  for (const raw of words) {
+    const w = raw.replace(/^[,।]+|[,।.]+$/g, "");
+    if (/^(sadhe|saadhe|साढ़े)$/.test(w)) { extra = "sadhe"; continue; }
+    if (/^(sawa|sava|सवा)$/.test(w)) { extra = "sawa"; continue; }
+    if (/^(paune|पौने)$/.test(w)) { extra = "paune"; continue; }
+    const v = /^\d+(\.\d+)?$/.test(w) ? Number(w) : NUM[w];
+    if (v !== undefined) {
+      if (n !== null) return null; // "do teen ghante" is a range
+      n = v + (extra === "sadhe" ? 0.5 : extra === "sawa" ? 0.25 : extra === "paune" ? -0.25 : 0);
+      extra = null;
+      continue;
+    }
+    if (/^\d+\s*[-–]\s*\d+/.test(w)) return null;
+    const unit = /^(ghant|घंट|घण्ट|hour|hr)/.test(w) ? 60 : /^(minute|min|मिनट|मिनिट)/.test(w) ? 1 : 0;
+    if (!unit) continue;
+    if (n === null) { if (extra !== "sawa") return null; n = 1.25; extra = null; } // "sawa ghanta"
+    total += n * unit; n = null; found = true;
+  }
+  return found && n === null && total >= 1 && total <= 12 * 60 ? Math.round(total) : null;
+}
+export const asksWhen = (q: string) => /कब|कितने बजे|कितनी देर|\bkab\b|kitne baje|kitni der|\bwhen\b/i.test(q);
+
 const DANGER =
   /haath jal|jal gay[aei]|chot lag|khoon|behosh|gir gay[aei]|aag lag|ambulance|accident|हाथ जल|जल गय|चोट लग|ख़ून|खून|बेहोश|आग लग|एम्बुलेंस|एक्सीडेंट|दब गय/i;
 const NOT_DANGER = /(chot|aag|चोट|आग)\s*(nahi|nahin|नहीं)|(koi|kisi ko|किसी को|कोई)\s*(chot|चोट)\s*(nahi|नहीं)|(motor|bulb|fuse|मोटर|बल्ब|फ्यूज़?)\s*(jal|जल)/gi;
