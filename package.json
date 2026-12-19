@@ -10,6 +10,9 @@
     "build:test": "node scripts/build-test.mjs",
     "test:live": "npm run build:test && node tests/live-mode.mjs",
     "setup:bolna": "node --env-file=.env.local scripts/setup-bolna.mjs",
+    "agent:pull": "node --env-file=.env.local scripts/halloo-agent.mjs pull",
+    "agent:push": "node --env-file=.env.local scripts/halloo-agent.mjs push",
+    "agent:publish": "node --env-file=.env.local scripts/halloo-agent.mjs publish",
     "test:agent": "node --env-file=.env.local --import tsx tests/agent-replay.mjs"
   },
   "dependencies": {

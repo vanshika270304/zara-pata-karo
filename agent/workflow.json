@@ -1,0 +1,199 @@
+{
+  "workflow_definition": {
+    "nodes": [
+      {
+        "id": "1",
+        "type": "startCall",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "name": "ask_and_confirm",
+          "greeting_type": "text",
+          "greeting": "{{opening_line}}",
+          "allow_greeting_interrupt": false,
+          "greeting_interrupt_min_words": 2,
+          "prompt": "see call.md",
+          "allow_interrupt": true,
+          "add_global_prompt": true,
+          "delayed_start": false,
+          "delayed_start_duration": 1.2,
+          "extraction_enabled": true,
+          "extraction_prompt": "Extract only what the person on the phone actually said on this call. Never use what the assistant said or guessed. If the person corrected something, use the corrected one. The questions were:\n{{questions}}\nWrite every text value in simple Hinglish using only English letters a to z, never in Devanagari. Example: for \"लगभग दो घंटे\" write \"Lagbhag 2 ghante\". Use digits for numbers. Keep a duration as a duration, never turn it into a clock time. If something was not said, use an empty string for text and -1 for numbers. Never use 0 for unknown. A reply about something else (sleep, food, jokes, weather) is not an answer: leave that answer empty.",
+          "extraction_variables": [
+            {
+              "name": "answer_1",
+              "type": "string",
+              "prompt": "The person's final answer to question 1, under 10 words, in English letters. Empty if not answered."
+            },
+            {
+              "name": "answer_2",
+              "type": "string",
+              "prompt": "The person's final answer to question 2, under 10 words, in English letters. Empty if there was no question 2 or it was not answered."
+            },
+            {
+              "name": "answer_3",
+              "type": "string",
+              "prompt": "The person's final answer to question 3, under 10 words, in English letters. Empty if there was no question 3 or it was not answered."
+            },
+            {
+              "name": "answer_4",
+              "type": "string",
+              "prompt": "The person's final answer to question 4, under 10 words, in English letters. Empty if there was no question 4 or it was not answered."
+            },
+            {
+              "name": "clear_answer",
+              "type": "boolean",
+              "prompt": "True only if question 1 was really answered. If it asks when or how many: a time, a duration or a number. If it asks yes or no: a definite yes, no, done or not done. If it is an open question like \"kaise ho\": any reply about it. False for ho jayega, aa raha hoon, dekhte hain, thodi der mein, and false if they only talked about something else."
+            },
+            {
+              "name": "summary_line",
+              "type": "string",
+              "prompt": "The one thing the owner wants to know, as one short line of at most 10 words, in English letters, using only what the person said. Example: Maal lagbhag 2 ghante mein aayega."
+            },
+            {
+              "name": "their_words",
+              "type": "string",
+              "prompt": "The person's own words for the main answer, at most 10 words, in English letters."
+            },
+            {
+              "name": "has_problem",
+              "type": "boolean",
+              "prompt": "True if the person reported something wrong: a delay for a reason, a breakdown, a stop, a refusal, something not available. False if all is normal."
+            },
+            {
+              "name": "problem_summary",
+              "type": "string",
+              "prompt": "What went wrong, since when, and when it will be fixed, in one short line in English letters. Only parts that were said. Empty if no problem."
+            },
+            {
+              "name": "safety_issue",
+              "type": "boolean",
+              "prompt": "True if anyone is hurt, or there is a fire or danger."
+            },
+            {
+              "name": "message_for_owner",
+              "type": "string",
+              "prompt": "Anything extra they asked to pass on, one short line in English letters. Empty if nothing."
+            },
+            {
+              "name": "mill_running",
+              "type": "string",
+              "prompt": "Only if asked about a mill or factory: yes if it is producing right now, no if it is stopped for any reason including lunch or roll change, empty if not said."
+            },
+            {
+              "name": "pieces_total",
+              "type": "number",
+              "prompt": "Only for a mill: TOTAL pieces since morning exactly as the person said it. Do not calculate. -1 if no total was said."
+            },
+            {
+              "name": "pieces_this_hour",
+              "type": "number",
+              "prompt": "Only for a mill: pieces in this hour only, exactly as said. Do not calculate. -1 if not said."
+            },
+            {
+              "name": "size_running",
+              "type": "string",
+              "prompt": "Only for a mill: size being made, as width x thickness in digits. Empty if not said."
+            },
+            {
+              "name": "loading",
+              "type": "string",
+              "prompt": "Only for a mill: whether a truck has come for loading and whose it is, a few words in English letters. Empty if not said."
+            },
+            {
+              "name": "new_situation",
+              "type": "string",
+              "prompt": "Fill only if their reply made question 1 pointless or changed the plan: already sent or done earlier, someone else handles it, it was never ordered, they need payment or something else first, it is cancelled. One short line in English letters with what they said, for example: Maal kal hi bhej diya tha. Otherwise empty. Never fill it for a vague reply, a joke or small talk."
+            }
+          ],
+          "tool_uuids": [
+            "e26b98e0-21f3-4263-861c-23fcf91c2203",
+            "09e4c934-7b1c-4b00-b986-6dd7baca7da4",
+            "e433ae8b-31e9-4ab2-85c1-8be6c9527fc7",
+            "52b14e54-863e-4b66-8b42-188c7640bbd6",
+            "5a1bb02a-2d33-4fd8-a0f8-94fa9388cfa2"
+          ],
+          "pre_call_fetch_mode": "disabled"
+        }
+      },
+      {
+        "id": "2",
+        "type": "globalNode",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "name": "Persona and rules",
+          "prompt": "see persona.md"
+        }
+      },
+      {
+        "id": "3",
+        "type": "trigger",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "name": "App starts the call",
+          "enabled": true,
+          "trigger_path": "zara-pata-karo"
+        }
+      }
+    ],
+    "edges": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "workflow_configurations": {
+    "model_configuration_override": {
+      "llm": {
+        "settings": {
+          "model": "sarvam-105b-conversations",
+          "temperature": 0.1
+        }
+      },
+      "llm_fallback": {
+        "version": 1,
+        "rules": [
+          {
+            "condition": {
+              "type": "no_output",
+              "after_ms": 2500
+            },
+            "target": {
+              "settings": {
+                "model": "sarvam-105b",
+                "temperature": 0.1
+              },
+              "provider_connection_uuid": "36cb6878-e2e7-441c-908d-29213068d98e"
+            }
+          },
+          {
+            "condition": {
+              "type": "error"
+            },
+            "target": {
+              "settings": {
+                "model": "sarvam-105b",
+                "temperature": 0.1
+              },
+              "provider_connection_uuid": "36cb6878-e2e7-441c-908d-29213068d98e"
+            }
+          }
+        ]
+      },
+      "tts": {
+        "settings": {
+          "voice": "ritu_hi_customer_warm"
+        }
+      }
+    }
+  }
+}

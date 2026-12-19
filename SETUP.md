@@ -1,6 +1,7 @@
 # Asli call chalu karne ke steps
 
-Abhi app **demo mode** mein hai: koi phone nahi bajta, jawab banawati hain.
+Laptop par step 1 ho chuka hai: **asli calls chalu hain**. Ab step 2 (Vercel) baaki hai.
+Bina `.env.local` ke app demo mode mein chalti hai: koi phone nahi bajta, jawab banawati hote hain.
 Key, PIN aur password sirf aap daaloge. Chat mein kabhi mat bhejna.
 
 ## 1. Laptop se pehli asli call (deploy ki zaroorat nahi)
@@ -61,4 +62,5 @@ Ye script abhi asli Bolna account par chala kar nahi dekhi gayi.
 ## Check karne ke liye
 
 - `npm test`: schedule, retry, double call aur jawab ke rules
+- `npm run test:agent`: caller AI ke saath likh kar 27 baat-cheet. Koi phone nahi bajta.
 - `npm run test:live`: asli call wala mode, laptop par nakli Halloo ke saath. Koi phone nahi bajta.

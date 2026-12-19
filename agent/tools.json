@@ -1,0 +1,96 @@
+[
+  {
+    "id": "e26b98e0-21f3-4263-861c-23fcf91c2203",
+    "name": "Pata karo - done",
+    "description": "Hang up after the person answered the questions, or after they gave all they can, and said they have nothing more to add.",
+    "definition": {
+      "schema_version": 1,
+      "messages": [
+        {
+          "type": "text",
+          "text": "अच्छा ठीक है जी, धन्यवाद।",
+          "event": "start"
+        }
+      ],
+      "type": "end_call",
+      "config": {
+        "endCallReason": true,
+        "endCallReasonDescription": "Always write exactly: done"
+      }
+    }
+  },
+  {
+    "id": "09e4c934-7b1c-4b00-b986-6dd7baca7da4",
+    "name": "Pata karo - busy",
+    "description": "Hang up only when the person is driving, says they are hanging up, clearly refuses to answer, or says for the second time that they cannot talk now. Never use it because they are sleepy, tired, joking, off topic or talking nonsense.",
+    "definition": {
+      "schema_version": 1,
+      "messages": [
+        {
+          "type": "text",
+          "text": "ठीक है जी, बाद में बात करते हैं।",
+          "event": "start"
+        }
+      ],
+      "type": "end_call",
+      "config": {
+        "endCallReason": true,
+        "endCallReasonDescription": "Always write exactly: busy_person"
+      }
+    }
+  },
+  {
+    "id": "e433ae8b-31e9-4ab2-85c1-8be6c9527fc7",
+    "name": "Pata karo - emergency",
+    "description": "Hang up at once when the person says someone is hurt, or there is a fire or other danger.",
+    "definition": {
+      "schema_version": 1,
+      "messages": [
+        {
+          "type": "text",
+          "text": "पहले सबको सुरक्षित रखिए। चोट लगी है तो तुरंत डॉक्टर के पास ले जाइए। मैं अभी बता रही हूँ।",
+          "event": "start"
+        }
+      ],
+      "type": "end_call",
+      "config": {
+        "endCallReason": true,
+        "endCallReasonDescription": "Always write exactly: emergency"
+      }
+    }
+  },
+  {
+    "id": "52b14e54-863e-4b66-8b42-188c7640bbd6",
+    "name": "Pata karo - wrong person",
+    "description": "Hang up when a real person says this is a wrong number or that they do not know the person being asked for.",
+    "definition": {
+      "schema_version": 1,
+      "messages": [
+        {
+          "type": "text",
+          "text": "माफ़ कीजिए जी, ग़लत नंबर लग गया।",
+          "event": "start"
+        }
+      ],
+      "type": "end_call",
+      "config": {
+        "endCallReason": true,
+        "endCallReasonDescription": "Always write exactly: wrong_person"
+      }
+    }
+  },
+  {
+    "id": "5a1bb02a-2d33-4fd8-a0f8-94fa9388cfa2",
+    "name": "Pata karo - voicemail",
+    "description": "Hang up silently when a recorded message, voicemail, caller tune or phone company announcement is heard instead of a person, such as: the number is busy, switched off, not reachable, not answering, leave a message after the beep, press a key.",
+    "definition": {
+      "schema_version": 1,
+      "messages": [],
+      "type": "end_call",
+      "config": {
+        "endCallReason": true,
+        "endCallReasonDescription": "Always write exactly: voicemail"
+      }
+    }
+  }
+]
