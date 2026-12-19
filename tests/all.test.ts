@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import { after, describe, test } from "node:test";
+
+process.env.PGLITE_DIR = "memory://test";
+process.env.CALL_PROVIDER = "demo";
+process.env.DEMO_SPEED = "1000"; // made-up calls finish at once
+process.env.RETRY_SECONDS = "60";
+delete process.env.DATABASE_URL;
+delete process.env.VERCEL;
+
+const { dueSlot, nextSlot } = await import("../lib/time.ts");
+const { isVague, openingLine, soundsDangerous, spokenName, toHindi } = await import("../lib/hindi.ts");
+const { cleanPhone, readPerson } = await import("../lib/validate.ts");
+const { buildResult } = await import("../lib/result.ts");
+const { readHallooRun } = await import("../lib/providers/halloo.ts");
+const { readBolnaRun } = await import("../lib/providers/bolna.ts");
+const { getDb } = await import("../lib/db.ts");
+const { callNow, history, listPeople, runDue } = await import("../lib/engine.ts");
+
+const ist = (s: string) => Date.parse(`${s}+05:30`);
+const MIN = 60_000;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const nextTick = async () => { await wait(20); await runDue(); };
+
+describe("schedule", () => {
+  const mill = { type: "hourly", from: "08:00", to: "20:00" } as const;
+  const set = ist("2026-12-01T00:00");
+  test("13 calls between 8 and 8, both ends included", () => {
+    const hits = new Set<number>();
+    for (let t = ist("2026-12-19T00:00"); t < ist("2026-12-20T00:00"); t += MIN) {
+      const s = dueSlot(mill, set, t);
+      if (s) hits.add(s);
+    }
+    assert.equal(hits.size, 13);
+    assert.ok(hits.has(ist("2026-12-19T08:00")) && hits.has(ist("2026-12-19T20:00")));
+  });
+  test("a late timer still calls, a very late one does not", () => {
+    assert.equal(dueSlot(mill, set, ist("2026-12-19T09:07")), ist("2026-12-19T09:00"));
+    assert.equal(dueSlot(mill, set, ist("2026-12-19T09:30")), null);
+  });
+  test("saving at 9:05 does not fire the 9:00 call", () => {
+    assert.equal(dueSlot(mill, ist("2026-12-19T09:05"), ist("2026-12-19T09:06")), null);
+  });
+  test("next call rolls to tomorrow morning", () => {
+    assert.equal(nextSlot(mill, ist("2026-12-19T20:01")), ist("2026-12-20T08:00"));
+  });
+  test("chosen days only, and the next one can be days away", () => {
+    const s = { type: "daily", at: "10:00", days: [1, 4] } as const; // Monday, Thursday
+    const sat = ist("2026-12-19T09:00");
+    assert.equal(nextSlot({ ...s, days: [1, 4] }, sat), ist("2026-12-21T10:00"));
+    assert.equal(dueSlot({ ...s, days: [1, 4] }, set, ist("2026-12-19T10:01")), null);
+    assert.equal(dueSlot({ ...s, days: [1, 4] }, set, ist("2026-12-21T10:01")), ist("2026-12-21T10:00"));
+    assert.equal(nextSlot({ ...s, days: [6] }, ist("2026-12-19T10:01")), ist("2026-12-26T10:00"));
+  });
+  test("once fires once, daily near midnight works", () => {
+    const at = ist("2026-12-19T15:30");
+    assert.equal(dueSlot({ type: "once", atMs: at }, set, at + 1000), at);
+    assert.equal(nextSlot({ type: "once", atMs: at }, at + 1000), null);
+    assert.equal(dueSlot({ type: "daily", at: "23:58" }, set, ist("2026-12-20T00:02")), ist("2026-12-19T23:58"));
+  });
+});
+
+describe("vague answers", () => {
+  const q = "आज माल कितने बजे तक आएगा?";
+  const vague = ["ho jayega", "bas aa raha hoon", "dekhte hain", "thodi der mein", "jaldi aa jayega", "raste mein hoon", "pata nahi", "abhi nikal raha hoon", "हो जाएगा", "बस आ रहा हूँ", "देखते हैं", "थोड़ी देर में"];
+  const clear = ["20 minute mein", "bees minute mein aa raha hoon", "shaam tak", "5 baje tak", "aadhe ghante mein", "kal subah", "बीस मिनट में", "शाम तक आ जाएगा", "बस दस मिनट में आ रहा हूँ"];
+  for (const a of vague) test(`not an answer: ${a}`, () => assert.equal(isVague(q, a), true));
+  for (const a of clear) test(`an answer: ${a}`, () => assert.equal(isVague(q, a), false));
+  test("yes is fine for a yes/no question", () => assert.equal(isVague("मिल ठीक चल रही है ना?", "haan"), false));
+});
+
+describe("words", () => {
+  test("names are spoken in Hindi script", () => {
+    assert.equal(spokenName("Prakash ji"), "प्रकाश जी");
+    assert.equal(spokenName("Ramesh"), "रमेश जी");
+    assert.equal(toHindi("Bhola"), "भोला");
+  });
+  test("the first line says it is an AI and for whom", () => {
+    const l = openingLine("Prakash", "Bhaiya", "मिल ठीक चल रही है ना?");
+    assert.match(l, /प्रकाश जी.*भैया.*AI.*मिल ठीक/);
+    assert.doesNotMatch(openingLine("Prakash", "", "Maal kab aayega?"), /Maal/);
+  });
+  test("injury words, but not a burnt motor", () => {
+    for (const s of ["ek ladke ka haath jal gaya", "चोट लग गई", "aag lag gayi"]) assert.ok(soundsDangerous(s), s);
+    for (const s of ["motor jal gayi", "kisi ko chot nahi lagi", "sab theek"]) assert.ok(!soundsDangerous(s), s);
+    assert.ok(soundsDangerous("motor jal gayi . aur ek ladke ka haath jal gaya"));
+  });
+  test("phone numbers", () => {
+    for (const p of ["9000000001", "+91 90000 00001", "090000-00001"]) assert.equal(cleanPhone(p), "9000000001");
+    for (const p of ["12345", "1800111222", "+1 415 555 2671", "5000000000"]) assert.equal(cleanPhone(p), null);
+  });
+  test("a mill is recognised from its questions", () => {
+    const kind = (q: string) => (readPerson({ name: "A", phone: "9000000001", questions: [q] }) as any).ok.kind;
+    assert.equal(kind("मिल ठीक चल रही है ना?"), "mill");
+    assert.equal(kind("कितने पीस बने?"), "mill");
+    assert.equal(kind("माल कब मिलेगा?"), "general");
+    assert.equal(kind("क्या सामान मिल गया?"), "general");
+  });
+  test("bad input is refused in plain words", () => {
+    assert.ok("error" in readPerson({ name: "A", phone: "9000000001", questions: [] }));
+    assert.ok("error" in readPerson({ name: "A", phone: "9000000001", questions: ["x"], schedule: { type: "hourly", from: "20:00", to: "08:00" } }));
+  });
+});
+
+const person = (over: any = {}): any => ({ kind: "general", questions: ["आज माल कितने बजे तक आएगा?"], ...over });
+const ended = (extracted: any, over: any = {}): any => ({ state: "ended", result: "answered", extracted, transcript: [], ...over });
+
+describe("result", () => {
+  test("a vague reply is never shown as done, even if the AI says it is clear", () => {
+    const r = buildResult(person(), ended({ clear: true, summary: "Ho jayega", answers: ["Ho jayega"] }), null);
+    assert.equal(r.severity, "unclear");
+    assert.match(r.headline, /Saaf jawab nahi mila/);
+  });
+  test("injury in their own words wins even when the AI missed it", () => {
+    const r = buildResult(person(), ended({ clear: true, answers: ["5 baje"] }, { transcript: [{ who: "them", text: "एक लड़के का हाथ जल गया" }] }), null);
+    assert.equal(r.severity, "emergency");
+  });
+  const mill = person({ kind: "mill", questions: ["मिल?", "कितने?"] });
+  test("mill: total, change, and the count never goes down", () => {
+    const ok = buildResult(mill, ended({ millRunning: true, piecesTotal: 350 }), 305);
+    assert.deepEqual([ok.severity, ok.delta, ok.total, ok.headline], ["ok", 45, 350, "350 piece, mill chal rahi hai"]);
+    const low = buildResult(mill, ended({ millRunning: true, piecesTotal: 150 }), 305);
+    assert.deepEqual([low.severity, low.total], ["unclear", null]);
+    const hr = buildResult(mill, ended({ millRunning: true, piecesHour: 50, piecesTotal: null }), 305);
+    assert.equal(hr.total, 355);
+  });
+  test("mill: a stop is a problem, no count is not an OK", () => {
+    assert.equal(buildResult(mill, ended({ millRunning: false, problem: "Light gayi", piecesTotal: 205 }), null).severity, "problem");
+    assert.equal(buildResult(mill, ended({ millRunning: true }), null).severity, "unclear");
+  });
+});
+
+describe("calling services", () => {
+  const run = (g: any, over: any = {}) => ({ is_completed: true, initial_context: { call_ref: "c1" }, cost_info: { call_duration_seconds: 20 }, gathered_context: g, ...over });
+  test("Halloo results", () => {
+    assert.equal((readHallooRun(run({ call_disposition: "no-answer" }), "c1") as any).result, "no_answer");
+    assert.equal((readHallooRun(run({ call_disposition: "busy" }), "c1") as any).result, "busy");
+    assert.equal(readHallooRun(run({}, { is_completed: false }), "c1").state, "running");
+    assert.equal(readHallooRun(run({ call_disposition: "user_hangup" }), "c1").state, "finalizing");
+    const ok: any = readHallooRun(run({ call_disposition: "done", extracted_variables: { clear_answer: "true", answer_1: "5 baje", pieces_total: "-1" } }), "c1");
+    assert.deepEqual([ok.result, ok.extracted.clear, ok.extracted.answers[0], ok.extracted.piecesTotal], ["answered", true, "5 baje", null]);
+    assert.equal((readHallooRun(run({ call_disposition: "voicemail" }), "c1") as any).result, "voicemail");
+    assert.throws(() => readHallooRun(run({}), "someone-else"));
+  });
+  test("Bolna results", () => {
+    assert.equal(readBolnaRun({ status: "call-disconnected" }).state, "finalizing");
+    assert.equal((readBolnaRun({ status: "no-answer" }) as any).result, "no_answer");
+    assert.equal((readBolnaRun({ status: "completed", termination_reason: "voicemail_reached" }) as any).result, "voicemail");
+    const ok: any = readBolnaRun({ status: "completed", transcript: "assistant: hi\nuser: 5 baje", extracted_data: { G: { answer_1: { subjective: "5 baje" }, clear_answer: { objective: "true" } } } });
+    assert.deepEqual([ok.extracted.clear, ok.extracted.answers[0], ok.transcript.length], [true, "5 baje", 2]);
+  });
+});
+
+describe("engine, against a real database in memory", () => {
+  const add = async (id: string, schedule: any, kind = "general", setAt = Date.now()) =>
+    (await getDb()).q(
+      "insert into people (id,name,phone,kind,questions,schedule,schedule_set_at,created_at) values ($1,$1,'9000000001',$2,$3::text::jsonb,$4::text::jsonb,$5,$5)",
+      [id, kind, JSON.stringify(["कितने बजे?"]), JSON.stringify(schedule), setAt],
+    );
+  const rows = async (id: string) => (await getDb()).q<any>("select * from calls where person_id=$1 order by created_at, attempt", [id]);
+
+  test("ten taps at once place one call", async () => {
+    await add("tap", { type: "tap" });
+    const r = await Promise.allSettled(Array.from({ length: 10 }, () => callNow("tap")));
+    assert.equal(r.filter((x) => x.status === "fulfilled").length, 1);
+    await nextTick();
+    const h = await history("tap");
+    assert.equal(h.length, 1);
+    assert.equal(h[0].result?.headline, "20 minute mein aa raha hai");
+  });
+
+  test("a scheduled time is called once, however often the timer runs", async () => {
+    const at = Date.now() - 5000;
+    await add("once", { type: "once", atMs: at }, "general", at - 1000);
+    for (let i = 0; i < 3; i++) await nextTick();
+    assert.equal((await rows("once")).length, 1);
+  });
+
+  test("nobody picks up: one retry, then it stops", async () => {
+    await add("miss", { type: "tap" });
+    await callNow("miss", "noanswer");
+    await nextTick();
+    let c = await rows("miss");
+    assert.deepEqual(c.map((x) => x.status), ["no_answer", "waiting"]);
+    assert.ok(c[1].run_at > Date.now() + 30_000);
+    assert.ok((await listPeople()).find((p) => p.id === "miss")?.retryAt);
+    const db = await getDb();
+    await db.q("update calls set run_at=1 where status='waiting'");
+    await nextTick();
+    const id = (await rows("miss"))[1].provider_id.replace(":ok:", ":noanswer:");
+    await db.q("update calls set provider_id=$1 where person_id='miss' and status='calling'", [id]);
+    await nextTick();
+    c = await rows("miss");
+    assert.deepEqual(c.map((x) => x.status), ["no_answer", "no_answer"]);
+  });
+
+  test("a tap replaces a waiting retry", async () => {
+    await add("swap", { type: "tap" });
+    await callNow("swap", "noanswer");
+    await nextTick();
+    await callNow("swap");
+    assert.deepEqual((await rows("swap")).map((x) => x.status).sort(), ["calling", "cancelled", "no_answer"]);
+  });
+
+  test("mill counts build up through the day", async () => {
+    await add("mill", { type: "tap" }, "mill");
+    await callNow("mill"); await nextTick();
+    await callNow("mill"); await nextTick();
+    const h = await history("mill");
+    assert.deepEqual(h.map((c) => [c.result?.total, c.result?.delta]), [[90, 45], [45, null]]);
+  });
+
+  test("real calling without a PIN is refused", async () => {
+    process.env.CALL_PROVIDER = "halloo";
+    await assert.rejects(callNow("tap"), /Setup baaki hai/);
+    process.env.CALL_PROVIDER = "demo";
+  });
+
+  test("the daily limit holds", async () => {
+    process.env.MAX_CALLS_PER_DAY = "1";
+    await assert.rejects(callNow("tap"), /limit/);
+    delete process.env.MAX_CALLS_PER_DAY;
+  });
+});
+
+after(() => setTimeout(() => process.exit(), 50).unref());

@@ -1,0 +1,103 @@
+// The voice mispronounces Hindi written in English letters, so whatever it speaks word for word
+// (names, the first question) is turned into Devanagari here.
+
+const NAMES: Record<string, string> = {
+  prakash: "प्रकाश", vanshika: "वंशिका", bhaiya: "भैया", bhaiyya: "भैया", didi: "दीदी", papa: "पापा", mummy: "मम्मी",
+  ramesh: "रमेश", suresh: "सुरेश", rajesh: "राजेश", mahesh: "महेश", mukesh: "मुकेश", dinesh: "दिनेश", ganesh: "गणेश",
+  rakesh: "राकेश", naresh: "नरेश", raju: "राजू", sonu: "सोनू", monu: "मोनू", pappu: "पप्पू", chotu: "छोटू", ravi: "रवि",
+  amit: "अमित", sumit: "सुमित", rohit: "रोहित", mohit: "मोहित", rahul: "राहुल", aman: "अमन", ankit: "अंकित", ajay: "अजय",
+  vijay: "विजय", sanjay: "संजय", manoj: "मनोज", vinod: "विनोद", pramod: "प्रमोद", anil: "अनिल", sunil: "सुनील", arjun: "अर्जुन",
+  karan: "करण", varun: "वरुण", arun: "अरुण", tarun: "तरुण", deepak: "दीपक", vikas: "विकास", vikram: "विक्रम", ashok: "अशोक",
+  alok: "आलोक", aarav: "आरव", aditya: "आदित्य", abhishek: "अभिषेक", akash: "आकाश", harsh: "हर्ष", yash: "यश", nikhil: "निखिल",
+  priya: "प्रिया", pooja: "पूजा", puja: "पूजा", neha: "नेहा", anjali: "अंजलि", kavita: "कविता", sunita: "सुनीता", anita: "अनीता",
+  geeta: "गीता", seema: "सीमा", rekha: "रेखा", shreya: "श्रेया", ananya: "अनन्या", riya: "रिया", simran: "सिमरन", sneha: "स्नेहा",
+  sharma: "शर्मा", verma: "वर्मा", gupta: "गुप्ता", agarwal: "अग्रवाल", aggarwal: "अग्रवाल", singh: "सिंह", kumar: "कुमार",
+  yadav: "यादव", jain: "जैन", mishra: "मिश्रा", pandey: "पांडे", tiwari: "तिवारी", khan: "ख़ान", das: "दास", ghosh: "घोष",
+  kiran: "किरण", lal: "लाल", ram: "राम", shyam: "श्याम", mohan: "मोहन", sohan: "सोहन", gopal: "गोपाल", krishna: "कृष्णा",
+  ji: "जी", sir: "सर", madam: "मैडम", uncle: "अंकल", aunty: "आंटी", bhai: "भाई", seth: "सेठ", master: "मास्टर",
+  bread: "ब्रेड", doodh: "दूध", milk: "मिल्क", dairy: "डेयरी", supplier: "सप्लायर", electrician: "इलेक्ट्रीशियन", plumber: "प्लंबर",
+  driver: "ड्राइवर", mill: "मिल", bakery: "बेकरी", store: "स्टोर", traders: "ट्रेडर्स", agency: "एजेंसी", wala: "वाला", wale: "वाले",
+};
+const CONS: [string, string][] = [
+  ["ksh", "क्ष"], ["chh", "छ"], ["gny", "ज्ञ"], ["kh", "ख"], ["gh", "घ"], ["ch", "च"], ["jh", "झ"], ["th", "थ"], ["dh", "ध"],
+  ["ph", "फ"], ["bh", "भ"], ["sh", "श"], ["k", "क"], ["c", "क"], ["q", "क"], ["g", "ग"], ["j", "ज"], ["t", "त"], ["d", "द"],
+  ["n", "न"], ["p", "प"], ["f", "फ़"], ["b", "ब"], ["m", "म"], ["y", "य"], ["r", "र"], ["l", "ल"], ["v", "व"], ["w", "व"],
+  ["s", "स"], ["h", "ह"], ["z", "ज़"], ["x", "क्स"],
+];
+const VOW: [string, string, string][] = [
+  ["aa", "आ", "ा"], ["ai", "ऐ", "ै"], ["au", "औ", "ौ"], ["ee", "ई", "ी"], ["oo", "ऊ", "ू"], ["ii", "ई", "ी"], ["uu", "ऊ", "ू"],
+  ["a", "अ", ""], ["i", "इ", "ि"], ["u", "उ", "ु"], ["e", "ए", "े"], ["o", "ओ", "ो"],
+];
+
+export const isDevanagari = (s: string) => /[\u0900-\u097F]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+
+function word(w: string): string {
+  const lw = w.toLowerCase();
+  if (NAMES[lw]) return NAMES[lw];
+  let out = "", i = 0, afterCons = false;
+  while (i < lw.length) {
+    const c = CONS.find(([r]) => lw.startsWith(r, i));
+    if (c) {
+      if (afterCons) out += "्";
+      out += c[1];
+      i += c[0].length;
+      afterCons = true;
+      continue;
+    }
+    const v = VOW.find(([r]) => lw.startsWith(r, i));
+    if (v) {
+      const end = i + v[0].length === lw.length;
+      if (afterCons) out += end && v[0] === "a" ? "ा" : end && v[0] === "i" ? "ी" : end && v[0] === "u" ? "ू" : v[2];
+      else out += v[1];
+      i += v[0].length;
+      afterCons = false;
+      continue;
+    }
+    out += lw[i++];
+    afterCons = false;
+  }
+  return out;
+}
+export const toHindi = (s: string) => s.replace(/[A-Za-z]+/g, word).trim();
+
+const bare = (s: string) => toHindi(s).replace(/\s*जी\s*$/u, "").trim();
+
+/** "प्रकाश जी" for the person, however the name was typed. */
+export const spokenName = (name: string) => `${bare(name)} जी`;
+export const spokenAsker = (asker: string) => (asker.trim() ? toHindi(asker) : "");
+
+/** The exact first line of the call. It always says this is an AI, and who it is from. */
+export function openingLine(name: string, asker: string, firstQuestion: string): string {
+  const who = spokenAsker(asker);
+  const intro = `नमस्ते ${spokenName(name)}, ये ${who ? `${who} की तरफ़ से ` : ""}AI असिस्टेंट का कॉल है।`;
+  const q = firstQuestion.trim();
+  return isDevanagari(q) ? `${intro} ${q}` : `${intro} एक छोटी सी बात पूछनी थी।`;
+}
+
+const VAGUE = [
+  /ho ?ja(y|)e?ga/, /हो जा(ये|ए|य)गा/, /dekh(te|ta|ti|enge)\b/, /देख(ते|ता|ती|ेंगे)/, /aa rah[aei]/, /आ रह[ाीे]/,
+  /thod[iao]\b/, /थोड़[ीाे]/, /jald[i]?\b/, /जल्दी/, /baad mein/, /बाद में/, /nikal (gay|rah|chuk)/, /निकल (गय|रह|चुक)/,
+  /raste (mein|me)/, /रास्ते में/, /koshish/, /कोशिश/, /pata nah/, /पता नहीं/, /shayad/, /शायद/, /bas (abhi|ab|do minute)/, /बस अभी/,
+  /soon|will see|on the way|not sure|maybe/,
+];
+const DEFINITE =
+  /\d|\b(ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|bees|tees|chalis|pachas|sau|aadh[ae]|dedh|dhai|sawa|paune|sadhe|kal|parso|subah|shaam|dopahar|raat|aaj (shaam|raat|dopahar))\b|एक|दो |तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|सौ|आध[ाे]|डेढ़|ढाई|सवा|पौने|साढ़े|कल|परसों|सुबह|शाम|दोपहर|रात/i;
+const ASKS_AMOUNT = /\b(kab|kitn[aei]|kitne|when|how (many|much|long))\b|कब|कितन/i;
+
+/**
+ * "Ho jayega" is not an answer to "kab?". True when the question wants a time or a number
+ * and the reply has neither.
+ */
+export function isVague(question: string, answer: string): boolean {
+  const a = answer.trim().toLowerCase();
+  if (!a) return true;
+  if (!ASKS_AMOUNT.test(question)) return false;
+  if (DEFINITE.test(a)) return false;
+  return VAGUE.some((r) => r.test(a)) || a.split(/\s+/).length <= 3;
+}
+
+const DANGER =
+  /haath jal|jal gay[aei]|chot lag|khoon|behosh|gir gay[aei]|aag lag|ambulance|accident|हाथ जल|जल गय|चोट लग|ख़ून|खून|बेहोश|आग लग|एम्बुलेंस|एक्सीडेंट|दब गय/i;
+const NOT_DANGER = /(chot|aag|चोट|आग)\s*(nahi|nahin|नहीं)|(koi|kisi ko|किसी को|कोई)\s*(chot|चोट)\s*(nahi|नहीं)|(motor|bulb|fuse|मोटर|बल्ब|फ्यूज़?)\s*(jal|जल)/gi;
+/** Second check on the AI: if the person's own words mention an injury or fire, never miss it. */
+export const soundsDangerous = (text: string) => DANGER.test(text.replace(NOT_DANGER, " "));

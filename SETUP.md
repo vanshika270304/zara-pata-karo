@@ -1,0 +1,54 @@
+# Asli call chalu karne ke steps
+
+Abhi app **demo mode** mein hai: koi phone nahi bajta, jawab banawati hain.
+Key, PIN aur password sirf aap daaloge. Chat mein kabhi mat bhejna.
+
+## 1. Laptop se pehli asli call (deploy ki zaroorat nahi)
+
+1. Halloo team se poochho: account mein credits hain, aur hackathon project mein call karne ki permission hai?
+2. converse.tryhalloo.in > API Keys: **nayi key banao, purani delete karo** (purani pehle ek chat mein dikh gayi thi).
+3. `.env.example` ko copy karke naam `.env.local` rakho, aur ye bharo:
+   - `CALL_PROVIDER=halloo`
+   - `HALLOO_API_KEY=` nayi key
+   - `APP_PIN=` 6 ya zyada digit ka apna PIN
+   - `HALLOO_TRIGGER_PATH` aur `HALLOO_WORKFLOW_ID` pehle se bhare hain
+4. App band karke `npm run dev` phir chalao.
+5. Pehli call **apne hi phone** par. Prakash ji ko test call nahi.
+
+Jab tak laptop on hai aur app chal rahi hai, schedule wali calls bhi jayengi.
+
+## 2. Vercel par daalna
+
+1. Ek **naya** database banao (jaise Supabase ka naya project). Purane project ka database mat lagana. Uska "Transaction pooler" wala connection string chahiye. Tables app khud bana legi.
+2. Vercel mein project import karo, aur Settings > Environment Variables mein step 1 wali saari values daalo, saath mein:
+   - `DATABASE_URL=` naye database ka string
+   - `CRON_SECRET=` 16 se zyada akshar ka random secret
+3. Deploy karo, link phone par kholo, PIN daalo.
+4. App band ho tab bhi schedule chale, iske liye har minute ek timer chahiye. Vercel ka free timer din mein ek hi baar chalta hai, isliye Supabase mein Database > Extensions se `pg_cron` aur `pg_net` on karo, phir SQL editor mein ye chalao (dono jagah apni value daalo):
+
+```sql
+select cron.schedule('zara-pata-karo', '* * * * *', $$
+  select net.http_get(
+    url := 'https://APNA-APP.vercel.app/api/cron',
+    headers := '{"Authorization": "Bearer APNA_CRON_SECRET"}'::jsonb,
+    timeout_milliseconds := 30000)
+$$);
+```
+
+## 3. Phone par
+
+- **Android Chrome:** "Contacts se chuno" aur notification dono chalte hain (Vercel link par).
+- **iPhone:** contacts se chunna Safari nahi karne deta, number likhna ya paste karna hoga. Notification ke liye Share > Add to Home Screen, phir wahan se kholo.
+
+## Halloo na chale to: Bolna
+
+1. Bolna par account banao. Trial account sirf verified number par call karta hai, to apna number verify karo.
+2. `.env.local` mein `BOLNA_API_KEY=` daalo, phir `npm run setup:bolna` chalao. Ye agent bana kar `BOLNA_AGENT_ID` dega, usse `.env.local` mein daalo.
+3. `CALL_PROVIDER=bolna` karke app dobara chalao.
+
+Ye script abhi asli Bolna account par chala kar nahi dekhi gayi.
+
+## Check karne ke liye
+
+- `npm test`: schedule, retry, double call aur jawab ke rules
+- `npm run test:live`: asli call wala mode, laptop par nakli Halloo ke saath. Koi phone nahi bajta.
