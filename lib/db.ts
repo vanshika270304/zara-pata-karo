@@ -43,7 +43,8 @@ async function open(): Promise<Db> {
   if (url) {
     const { default: postgres } = await import("postgres");
     const local = /@(localhost|127\.0\.0\.1)/.test(url);
-    const sql = postgres(url, { prepare: false, max: 3, idle_timeout: 20, ssl: local ? false : "require", onnotice() {} });
+    // max_pipeline: Supabase's transaction pooler never answers when several queries share a connection at once.
+    const sql = postgres(url, { prepare: false, max: 5, max_pipeline: 1, idle_timeout: 20, ssl: local ? false : "require", onnotice() {} });
     db = { q: async (t, p = []) => (await sql.unsafe(t, p as any[])) as any };
   } else {
     if (process.env.VERCEL) throw new Error("DATABASE_URL is not set");

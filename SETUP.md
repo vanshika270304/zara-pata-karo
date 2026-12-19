@@ -1,6 +1,6 @@
 # Asli call chalu karne ke steps
 
-Laptop par step 1 ho chuka hai: **asli calls chalu hain**. Ab step 2 (Vercel) baaki hai.
+Laptop par step 1 ho chuka hai: **asli calls chalu hain**. Vercel par abhi demo hai, step 2 dekho.
 Bina `.env.local` ke app demo mode mein chalti hai: koi phone nahi bajta, jawab banawati hote hain.
 Key, PIN aur password sirf aap daaloge. Chat mein kabhi mat bhejna.
 
@@ -20,11 +20,13 @@ Jab tak laptop on hai aur app chal rahi hai, schedule wali calls bhi jayengi.
 
 ## 2. Vercel par daalna
 
-1. Ek **naya** database banao (jaise Supabase ka naya project). Purane project ka database mat lagana. Uska "Transaction pooler" wala connection string chahiye. Tables app khud bana legi.
-2. Vercel mein project import karo, aur Settings > Environment Variables mein step 1 wali saari values daalo, saath mein:
-   - `DATABASE_URL=` naye database ka string
-   - `CRON_SECRET=` 16 se zyada akshar ka random secret
-3. Deploy karo, link phone par kholo, PIN daalo.
+Link ban chuka hai: https://zara-pata-karo.vercel.app. Abhi **demo mode** mein hai: koi phone nahi bajta, aur har phone ki apni private list hai. Naya Supabase database (`zara-pata-karo-db`) bhi juda hua hai.
+
+Asli calls chalu karne ke liye:
+
+1. Vercel > zara-pata-karo > Settings > Environment Variables mein (Production) daalo: `CALL_PROVIDER=halloo`, `HALLOO_API_KEY`, `HALLOO_TRIGGER_PATH`, `HALLOO_WORKFLOW_ID`, `APP_PIN` (**naya PIN**, username wala nahi), aur `CRON_SECRET=` 16 se zyada akshar ka random secret.
+2. Dobara deploy karo: `vercel deploy --prod`
+3. Link phone par kholo, PIN daalo.
 4. App band ho tab bhi schedule chale, iske liye har minute ek timer chahiye. Vercel ka free timer din mein ek hi baar chalta hai, isliye Supabase mein Database > Extensions se `pg_cron` aur `pg_net` on karo, phir SQL editor mein ye chalao (dono jagah apni value daalo):
 
 ```sql
