@@ -84,7 +84,7 @@ function millResult(
     delta = hour;
     if (lastTotal !== null) {
       shown = lastTotal + hour;
-      notes.push(`Sirf is ghante ke ${hour} bataye. ${lastTotal} mein jod kar ${shown} hua.`);
+      notes.push(`Sirf is ghante ke ${hour} bataye. ${lastTotal} milakar total ${shown}.`);
     }
   }
   if (said(x.size)) notes.push(`Size: ${said(x.size)}`);

@@ -17,11 +17,11 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0]; // shown Monday first
 const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /**
- * Add a person once: who, what to ask, and when. From then on the calls and answers come by themselves.
- * Only the number is compulsory, so a quick one-off call still takes seconds.
+ * A new person takes two short screens: who, then what to ask and when. Editing shows everything together.
+ * The second screen is its own address, so the phone's back button returns to the first with nothing lost.
  */
-export default function PersonForm({ person, first, onDone, onCancel }: {
-  person?: PersonView; first?: boolean; onDone: (id: string | null, call?: boolean) => void; onCancel?: () => void;
+export default function PersonForm({ person, onDone, onCancel }: {
+  person?: PersonView; onDone: (id: string | null, call?: boolean) => void; onCancel?: () => void;
 }) {
   const callAfter = useRef(false);
   const ownRef = useRef<HTMLInputElement>(null);
@@ -30,7 +30,9 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
   const [numbers, setNumbers] = useState<string[]>([]);
   const [asker, setAsker] = useState(person?.asker ?? "");
   const [askAsker, setAskAsker] = useState(!!person);
-  const [questions, setQuestions] = useState<string[]>(() => (person?.questions ?? [...IDEAS[0].questions]).map(show));
+  const [questions, setQuestions] = useState<string[]>(() => (person?.questions ?? [""]).map(show));
+  const [two, setTwo] = useState(false);
+  const [allIdeas, setAllIdeas] = useState(false);
   const [schedule, setSchedule] = useState<Schedule>(person?.schedule ?? { type: "tap" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -43,6 +45,15 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
       setAskAsker(!known); // asked once, then remembered
     }
     setCanPick("contacts" in navigator && "ContactsManager" in window);
+  }, [person]);
+
+  const step = person ? 0 : two && cleanPhone(phone) ? 2 : 1;
+  useEffect(() => {
+    if (person) return;
+    const read = () => setTwo(window.location.hash === "#/new/2");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
   }, [person]);
 
   const setQ = (i: number, v: string) => setQuestions((q) => q.map((x, j) => (j === i ? v : x)));
@@ -70,7 +81,9 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if ((!person || phone.trim()) && !cleanPhone(phone)) return setError("Sahi Indian mobile number daalo (10 digit)");
-    setSaving(true); setError("");
+    setError("");
+    if (step === 1) { window.location.hash = "/new/2"; return setTwo(true); }
+    setSaving(true);
     try {
       const r = await api(person ? `/api/people/${person.id}` : "/api/people", person ? "PUT" : "POST", { name, phone, role: person?.role ?? "", asker, questions: questions.map(behind), schedule });
       if (asker.trim()) localStorage.setItem(ASKER, asker.trim());
@@ -80,6 +93,11 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
     }
   }
 
+  const me = asker.trim();
+  const line = toHinglish(openingLine(name, asker, speakable(behind(questions.find((q) => q.trim()) ?? ""))));
+  const at = me ? line.toLowerCase().indexOf(`ye ${me.toLowerCase()} `) : -1;
+  const spoken = at < 0 ? line : line.slice(0, at + 3) + me + line.slice(at + 3 + me.length); // their name the way they typed it
+
   const days = "days" in schedule && schedule.days ? schedule.days : ALL;
   const toggleDay = (d: number) => {
     if (schedule.type !== "hourly" && schedule.type !== "daily") return;
@@ -87,46 +105,39 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
     if (next.length) setSchedule({ ...schedule, days: next.length === 7 ? undefined : next });
   };
   const kinds: [Schedule["type"], string, () => Schedule][] = [
-    ["tap", "Jab main chahu", () => ({ type: "tap" })],
+    ["tap", person ? "Tap karne par" : "Abhi", () => ({ type: "tap" })],
     ["daily", "Roz", () => ({ type: "daily", at: "10:00" })],
     ["hourly", "Har ghante", () => ({ type: "hourly", from: "08:00", to: "20:00" })],
-    ["once", "Ek baar", () => ({ type: "once", atMs: Math.ceil(Date.now() / 60_000 + 30) * 60_000 })],
+    ["once", "Baad mein", () => ({ type: "once", atMs: Math.ceil(Date.now() / 60_000 + 30) * 60_000 })],
   ];
 
   return (
-    <form className={`page form ${first ? "first" : ""}`} onSubmit={save}>
-      {!first && (
-        <header className="bar">
-          <button type="button" className="ghost" onClick={onCancel} aria-label="Band karo"><Icon n="x" /></button>
-          <h1>{person ? "Badlo" : "Naya"}</h1><span />
-        </header>
-      )}
+    <form className="page form" onSubmit={save}>
+      <header className="bar">
+        {step === 2
+          ? <button type="button" className="ghost" onClick={() => window.history.back()} aria-label="Wapas"><Icon n="back" /></button>
+          : <button type="button" className="ghost" onClick={onCancel} aria-label="Band karo"><Icon n="x" /></button>}
+        {person ? <h1>Badlo</h1> : <p className="steps" aria-label={`${step} of 2`}><i className="on" /><i className={step === 2 ? "on" : ""} /></p>}
+        <span />
+      </header>
 
-      <section>
-        {!person && <p className="lead">{first ? "Ek baar jodo. Roz ka jawab apne aap." : "Kisko call karna hai?"}</p>}
+      {step !== 2 && <section>
+        {!person && <h1 className="lead">Kisko call karni hai?</h1>}
+        {canPick && <button type="button" className="soft wide" onClick={pickContact}><Icon n="book" /> Contacts se chuno</button>}
         <div className="group">
-          <label className="field"><span>Naam</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Prakash ji" maxLength={40} autoComplete="off" /></label>
-          <div className="q">
+          <label className="field"><span>Naam</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jaise Raju bhai" maxLength={40} autoComplete="off" /></label>
             <label className="field"><span>Number</span>
               <input className="num" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" type="tel" autoComplete="off"
                 placeholder={person ? person.phoneMasked : "10 digit mobile"} required={!person} />
             </label>
-            {canPick && <button type="button" className="ghost pick" onClick={pickContact} aria-label="Contacts se chuno" title="Contacts se chuno"><Icon n="book" /></button>}
-          </div>
-          {askAsker && <label className="field"><span>Aapka naam</span><input value={asker} onChange={(e) => setAsker(e.target.value)} placeholder="Call mein bolenge" maxLength={40} autoComplete="given-name" required={!person} /></label>}
+          {askAsker && <label className="field"><span>Aapka naam</span><input value={asker} onChange={(e) => setAsker(e.target.value)} placeholder="AI ye naam bolegi" maxLength={40} autoComplete="given-name" required={!person} /></label>}
         </div>
         {numbers.length > 1 && <div className="chips">{numbers.map((n) => <button type="button" key={n} aria-pressed={phone === n} onClick={() => setPhone(n)}>{n}</button>)}</div>}
-      </section>
+      </section>}
 
-      <section>
-        <h2>Kya poochna hai?</h2>
-        {!person && (
-          <div className="chips tight ideas">
-            {IDEAS.map((x) => <button type="button" key={x.label} aria-pressed={questions[0] === show(x.questions[0])} onClick={() => pickIdea(x)}>{x.label}</button>)}
-            <button type="button" aria-pressed={!IDEAS.some((x) => show(x.questions[0]) === questions[0])} onClick={() => { setQuestions([""]); ownRef.current?.focus(); }}>Apna sawaal</button>
-          </div>
-        )}
-          <div className={`group ${person ? "" : "gap"}`}>
+      {step !== 1 && <section>
+        {person ? <h2>Kya poochna hai?</h2> : <h1 className="lead">{name.trim() || "Unse"}{name.trim() ? " se" : ""} kya poochna hai?</h1>}
+          <div className="group">
             {questions.map((q, i) => (
               <div className="q" key={i}>
                 <input value={q} onChange={(e) => setQ(i, e.target.value)} placeholder="Sawaal likho ya bolo" maxLength={160} aria-label={`Sawaal ${i + 1}`} required={i === 0} ref={i === 0 ? ownRef : undefined} />
@@ -134,13 +145,19 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
                 {questions.length > 1 && <button type="button" className="ghost" aria-label={`Sawaal ${i + 1} hatao`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><Icon n="x" /></button>}
               </div>
             ))}
-            {!empty && questions.length < 4 && <button type="button" className="add-q" onClick={() => setQuestions([...questions, ""])}><Icon n="plus" /> Aur sawaal</button>}
+            {!empty && questions.length < 4 && <button type="button" className="add-q" onClick={() => setQuestions([...questions, ""])}><Icon n="plus" /> Ek aur sawaal</button>}
           </div>
-      </section>
+        {!person && (
+          <div className="chips ideas">
+            {(allIdeas ? IDEAS : IDEAS.slice(0, 5)).map((x) => <button type="button" key={x.label} aria-pressed={questions[0] === show(x.questions[0])} onClick={() => pickIdea(x)}>{x.label}</button>)}
+            {!allIdeas && <button type="button" className="more" onClick={() => setAllIdeas(true)}>Aur dekho</button>}
+          </div>
+        )}
+      </section>}
 
-      <section>
-        <h2>Call kab jaaye?</h2>
-        <div className="chips tight">{kinds.map(([t, label, make]) => (
+      {step !== 1 && <section>
+        <h2>Call kab karni hai?</h2>
+        <div className="kinds">{kinds.map(([t, label, make]) => (
           <button type="button" key={t} aria-pressed={schedule.type === t} onClick={() => { timed.current = true; if (schedule.type !== t) setSchedule(make()); }}>{label}</button>
         ))}</div>
         {schedule.type !== "tap" && (
@@ -170,18 +187,19 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
             </div>
           </div>
         )}
-        <p className="hint when">{schedule.type === "tap" ? "Bas save rahega. Jab pata karna ho, call dabao." : `${scheduleLine(schedule)}. Call apne aap jayegi, jawab ki notification aayegi.`}</p>
-      </section>
+        {schedule.type !== "tap" && <p className="hint when">{scheduleLine(schedule)}. Call apne aap jayegi.</p>}
+      </section>}
 
-
-      {!empty && <p className="hint">AI bolegi: {toHinglish(openingLine(name, asker, speakable(behind(questions.find((q) => q.trim()) ?? ""))))}</p>}
+      {step !== 1 && !empty && <p className="hint">AI bolegi: {spoken}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="sticky">
         {person ? (
           <button className="primary" disabled={saving}>{saving ? "Save ho raha hai" : "Save"}</button>
+        ) : step === 1 ? (
+          <button className="primary">Aage</button>
         ) : schedule.type === "tap" ? (
           <>
-            <button className="primary" disabled={saving} onClick={() => { callAfter.current = true; }}><Icon n="phone" fill /> {saving ? "Ek second" : "Abhi call karo"}</button>
+            <button className="primary" disabled={saving} onClick={() => { callAfter.current = true; }}><Icon n="phone" fill /> {saving ? "Ek second" : "Call karo"}</button>
             <button className="primary second" disabled={saving} onClick={() => { callAfter.current = false; }}>Sirf save karo</button>
           </>
         ) : (

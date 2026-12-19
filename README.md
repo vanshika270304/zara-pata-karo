@@ -47,7 +47,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3210. With no settings it runs in **demo mode**: no phone rings and the replies are samples. Pick what kind of reply comes back from the Demo menu at the top.
+Open http://localhost:3210. With no settings it runs in **demo mode**: no phone rings and the replies are samples.
 
 For real calls and deployment, see [SETUP.md](SETUP.md). Keys go into `.env.local`, which is never committed.
 

@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { istDayStart } from "@/lib/time";
-import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import type { Call, PersonView } from "@/lib/types";
 import PersonForm from "./PersonForm";
 import PersonPage from "./PersonPage";
 import { Answers, CallLog, Saved } from "./Tabs";
+import Welcome from "./Welcome";
 import { api, headlineOf, Icon, isBad, severityOf, title } from "./ui";
 
 interface State {
@@ -30,7 +30,6 @@ export default function App() {
   const [wide, setWide] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id?: string } | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
-  const [scenario, setScenario] = useState<Scenario>("ok");
   const [bell, setBell] = useState(false);
   const seen = useRef<Map<string, string> | null>(null);
   const routeRef = useRef(route);
@@ -114,7 +113,7 @@ export default function App() {
     setCalling(p.id);
     go(`/p/${p.id}`); // like a phone: tapping call opens the call
     if (bell) turnOnBell(); // the tap is the moment people expect to be asked
-    try { await api(`/api/people/${p.id}/call`, "POST", { scenario: s?.mode === "demo" ? scenario : undefined }); } catch (e) { fail((e as Error).message); }
+    try { await api(`/api/people/${p.id}/call`, "POST", {}); } catch (e) { fail((e as Error).message); }
     await refresh();
     setCalling(null);
   }
@@ -134,6 +133,15 @@ export default function App() {
   if (!s) return <main className="splash"><h1>Zara pata karo</h1><p>{offline ? "Connect nahi ho raha. Dobara try kar raha hai." : ""}</p></main>;
   if (s.locked || (route.at === "pin" && s.guest)) return <Lock missing={s.missing} onIn={async () => { if (route.at === "pin") go("/"); await refresh(); }} />;
 
+  const note = toast && (
+    <button className={`toast ${toast.bad ? "bad" : ""}`} role="status" onClick={() => { if (toast.id) go(`/p/${toast.id}`); setToast(null); }}>{toast.text}</button>
+  );
+  // Nobody saved yet: no menu and no empty lists, just what this is and the first call.
+  if (people.length === 0) {
+    const problem = s.missing.length > 0 ? `Call abhi nahi lagegi. Ye set karna baaki hai: ${s.missing.join(", ")}` : offline ? "Connection nahi hai. Dobara try kar raha hai." : "";
+    return <><main>{route.at === "new" ? <PersonForm key="new" onCancel={() => go("/")} onDone={saved} /> : <Welcome problem={problem} />}</main>{note}</>;
+  }
+
   const recent = s.recent ?? [];
   const start = istDayStart(Date.now());
   const todays = recent.filter((c) => c.result && c.finished_at! >= start);
@@ -143,25 +151,18 @@ export default function App() {
   const main = (
     <div className="col">
       <header className="title">
-        <h1>{tab === "calls" ? "Call log" : tab === "saved" && people.length > 0 ? "Saved" : "Zara pata karo"}</h1>
-        {s.mode === "demo" && (
-          <label className="demo"><span>Demo</span>
-            <select value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)} aria-label="Demo mein kaisa jawab aaye">
-              {Object.entries(SCENARIOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-        )}
-        {bell && people.length > 0 && <button className="ghost" onClick={turnOnBell} aria-label="Notification chalu karo" title="Notification chalu karo"><Icon n="bell" /></button>}
+        <h1>{tab === "calls" ? "Call log" : tab === "saved" ? "Saved" : "Zara pata karo"}</h1>
+        {bell && <button className="ghost" onClick={turnOnBell} aria-label="Notification chalu karo" title="Notification chalu karo"><Icon n="bell" /></button>}
       </header>
       {s.missing.length > 0 && <p className="error">Call abhi nahi lagegi. Ye set karna baaki hai: {s.missing.join(", ")}</p>}
       {offline && <p className="error" role="status">Connection nahi hai. Purana jawab dikh raha hai.</p>}
       {tab === "home" && todays.length > 0 && <p className="today">Aaj {todays.length} jawab{trouble > 0 && <b>, {trouble} mein problem</b>}</p>}
-      {tab === "calls" ? <CallLog {...view} /> : people.length === 0 ? <PersonForm key="first" first onDone={saved} /> : tab === "saved" ? <Saved {...view} /> : <Answers {...view} />}
+      {tab === "calls" ? <CallLog {...view} /> : tab === "saved" ? <Saved {...view} /> : <Answers {...view} />}
       <nav className="tabs" aria-label="Menu">
         <a href="#/" aria-current={tab === "home" ? "page" : undefined}><Icon n="answer" />Jawab</a>
         <a href="#/saved" aria-current={tab === "saved" ? "page" : undefined}><Icon n="book" />Saved</a>
         <a href="#/calls" aria-current={tab === "calls" ? "page" : undefined}><Icon n="clock" />Call log</a>
-        <a href="#/new" className="plus" aria-label="Naya jodo"><Icon n="plus" /></a>
+        <a href="#/new" className="plus" aria-label="Kisi ko call karo"><Icon n="plus" /></a>
       </nav>
     </div>
   );
@@ -176,9 +177,7 @@ export default function App() {
   return (
     <>
       <main className={wide ? "split" : ""}>{wide ? <>{main}<div className="detail">{pane}</div></> : pane ?? main}</main>
-      {toast && (
-        <button className={`toast ${toast.bad ? "bad" : ""}`} role="status" onClick={() => { if (toast.id) go(`/p/${toast.id}`); setToast(null); }}>{toast.text}</button>
-      )}
+      {note}
     </>
   );
 }
@@ -189,6 +188,7 @@ function Lock({ missing, onIn }: { missing: string[]; onIn: () => void }) {
   return (
     <main className="splash">
       <h1>Zara pata karo</h1>
+      {missing.length === 0 && <p>Apna PIN daalo</p>}
       {missing.length > 0 ? <p className="error">Ye set karna baaki hai: {missing.join(", ")}</p> : (
         <form onSubmit={async (e) => { e.preventDefault(); try { await api("/api/login", "POST", { pin }); onIn(); } catch (x) { setErr((x as Error).message); setPin(""); } }}>
           <input type="password" inputMode="numeric" autoComplete="current-password" placeholder="PIN" aria-label="PIN" value={pin} onChange={(e) => setPin(e.target.value)} autoFocus required />

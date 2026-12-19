@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build:test": "node scripts/build-test.mjs",
     "test:live": "npm run build:test && node tests/live-mode.mjs",
+    "go-live": "node --env-file=.env.local scripts/go-live.mjs",
     "setup:bolna": "node --env-file=.env.local scripts/setup-bolna.mjs",
     "agent:pull": "node --env-file=.env.local scripts/halloo-agent.mjs pull",
     "agent:push": "node --env-file=.env.local scripts/halloo-agent.mjs push",
