@@ -18,7 +18,6 @@ export type Input = Pick<Person, "name" | "phone" | "role" | "asker" | "kind" | 
 
 export function readPerson(b: any, oldPhone?: string): { ok: Input } | { error: string } {
   const name = text(b?.name, 40);
-  if (!name) return { error: "Naam likho" };
   const phone = String(b?.phone ?? "").trim() ? cleanPhone(b.phone) : (oldPhone ?? null);
   if (!phone) return { error: "Sahi Indian mobile number daalo (10 digit)" };
   const questions = (Array.isArray(b?.questions) ? b.questions : []).map((q: unknown) => text(q, 160)).filter(Boolean).slice(0, 4);

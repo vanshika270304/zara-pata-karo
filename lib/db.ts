@@ -20,13 +20,20 @@ const SCHEMA = [
   `create unique index if not exists calls_slot on calls (slot_key)`,
   `create unique index if not exists calls_one_active on calls (person_id) where status in ('starting','calling')`,
   `create index if not exists calls_recent on calls (person_id, created_at desc)`,
+  `alter table people add column if not exists owner text not null default 'owner'`,
+  `create index if not exists people_owner on people (owner)`,
+  // Every number dialled. Kept apart from "calls" so deleting a person never resets the daily limits.
+  `create table if not exists dials (call_id text primary key, owner text not null, number_key text not null, at double precision not null)`,
+  `create index if not exists dials_at on dials (at)`,
   `create table if not exists meta (key text primary key, value jsonb not null)`,
   `create table if not exists push_subs (endpoint text primary key, sub jsonb not null, created_at double precision not null)`,
+  `alter table push_subs add column if not exists owner text not null default 'owner'`,
   // On Supabase, public tables are readable through its web API unless this is on.
   `alter table people enable row level security`,
   `alter table calls enable row level security`,
   `alter table meta enable row level security`,
   `alter table push_subs enable row level security`,
+  `alter table dials enable row level security`,
 ];
 
 async function open(): Promise<Db> {

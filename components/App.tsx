@@ -4,17 +4,17 @@ import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import type { Call, PersonView } from "@/lib/types";
 import PersonForm from "./PersonForm";
 import PersonPage from "./PersonPage";
-import { api, Avatar, headlineOf, Icon, isBad, RoundCall, severityOf, stageText, Timer, when } from "./ui";
+import { api, Avatar, headlineOf, Icon, isBad, RoundCall, severityOf, stageText, Timer, title, when } from "./ui";
 
 interface State {
-  mode: "demo" | "halloo" | "bolna"; locked: boolean; missing: string[]; people?: PersonView[]; recent?: Call[];
+  mode: "demo" | "halloo" | "bolna"; locked: boolean; guest?: boolean; missing: string[]; people?: PersonView[]; recent?: Call[];
   history?: { personId: string; calls: Call[] } | null; pushKey?: string;
 }
-type Route = { at: "home" | "calls" | "new" } | { at: "person" | "edit"; id: string };
+type Route = { at: "home" | "calls" | "new" | "pin" } | { at: "person" | "edit"; id: string };
 
 function readRoute(): Route {
   const [, a, b] = window.location.hash.split("/");
-  if (a === "new" || a === "calls") return { at: a };
+  if (a === "new" || a === "calls" || a === "pin") return { at: a };
   if ((a === "p" || a === "edit") && b) return { at: a === "p" ? "person" : "edit", id: b };
   return { at: "home" };
 }
@@ -66,10 +66,10 @@ export default function App() {
       const line = headlineOf(p.last);
       const r = routeRef.current;
       // Already looking at this answer: the page itself shows it.
-      if (!(r.at === "person" && r.id === p.id)) setToast({ text: `${p.name}: ${line}`, bad: isBad(p.last), id: p.id });
+      if (!(r.at === "person" && r.id === p.id)) setToast({ text: `${title(p)}: ${line}`, bad: isBad(p.last), id: p.id });
       if ("Notification" in window && Notification.permission === "granted")
         navigator.serviceWorker?.ready.then((w) =>
-          w.showNotification(p.name, { body: line, tag: p.last!.id, icon: "/icon-192.png", data: { url: `/#/p/${p.id}` } })).catch(() => {});
+          w.showNotification(title(p), { body: line, tag: p.last!.id, icon: "/icon-192.png", data: { url: `/#/p/${p.id}` } })).catch(() => {});
     }
   }, []);
 
@@ -102,7 +102,13 @@ export default function App() {
 
   const fail = (m: string) => setToast({ text: m, bad: true });
 
-  async function onCall(p: PersonView) {
+  async function saved(id: string | null, call?: boolean) {
+    if (id && call) return onCall({ id });
+    await refresh();
+    go(id ? `/p/${id}` : "/");
+  }
+
+  async function onCall(p: { id: string }) {
     setCalling(p.id);
     go(`/p/${p.id}`); // like a phone: tapping call opens the call
     if (bell) turnOnBell(); // the tap is the moment people expect to be asked
@@ -124,14 +130,10 @@ export default function App() {
   }
 
   if (!s) return <main className="splash"><h1>Zara pata karo</h1><p>{offline ? "Connect nahi ho raha. Dobara try kar raha hai." : ""}</p></main>;
-  if (s.locked) return <Lock missing={s.missing} onIn={refresh} />;
+  if (s.locked || (route.at === "pin" && s.guest)) return <Lock missing={s.missing} onIn={async () => { if (route.at === "pin") go("/"); await refresh(); }} />;
 
   const homeView = people.length === 0 ? (
-    <div className="empty">
-      <p className="lead">Ek chhoti si baat ke liye baar baar call?</p>
-      <p>Naam, number aur sawaal ek baar save karo. Phir AI call karke jawab yahin le aayega.</p>
-      <a className="primary" href="#/new"><Icon n="plus" /> Pehla naam jodo</a>
-    </div>
+    <PersonForm key="first" first onDone={saved} />
   ) : (
     <ul className="group people">
       {sorted.map((p) => {
@@ -141,7 +143,7 @@ export default function App() {
             <a href={`#/p/${p.id}`}>
               <Avatar name={p.name} />
               <span className="mid">
-                <b>{p.name}</b>
+                <b>{title(p)}</b>
                 {p.active ? <span className="ans on">{stageText(p.active)} <Timer call={p.active} /></span>
                   : p.last ? <span className="ans">{headlineOf(p.last)}</span>
                   : <span className="ans quiet" lang="hi">{p.questions[0]}</span>}
@@ -164,7 +166,7 @@ export default function App() {
         const p = people.find((x) => x.id === c.person_id);
         return p && (
           <li key={c.id} className={severityOf(c)}>
-            <a href={`#/p/${p.id}`}><span className="mid"><b>{p.name}</b><span className="ans">{headlineOf(c)}</span></span><time>{when(c.finished_at!)}</time></a>
+            <a href={`#/p/${p.id}`}><span className="mid"><b>{title(p)}</b><span className="ans">{headlineOf(c)}</span></span><time>{when(c.finished_at!)}</time></a>
           </li>
         );
       })}
@@ -196,8 +198,8 @@ export default function App() {
   );
 
   const pane =
-    route.at === "new" ? <PersonForm key="new" onCancel={() => go("/")} onDone={async (id) => { await refresh(); go(`/p/${id}`); }} />
-    : route.at === "edit" && shown ? <PersonForm key={shown.id} person={shown} onCancel={() => go(`/p/${shown.id}`)} onDone={async (id) => { await refresh(); go(id ? `/p/${id}` : "/"); }} />
+    route.at === "new" ? <PersonForm key="new" onCancel={() => go("/")} onDone={saved} />
+    : route.at === "edit" && shown ? <PersonForm key={shown.id} person={shown} onCancel={() => go(`/p/${shown.id}`)} onDone={saved} />
     : shown ? <PersonPage p={shown} calls={s.history?.personId === shown.id ? s.history.calls : null} busy={calling === shown.id} demo={s.mode === "demo"} onCall={onCall}
         onBack={() => go(tab === "calls" ? "/calls" : "/")} onEdit={() => go(`/edit/${shown.id}`)} onChanged={refresh} onError={fail} />
     : null;

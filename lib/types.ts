@@ -8,7 +8,8 @@ export type Schedule =
 
 export interface Person {
   id: string;
-  name: string;
+  owner: string;
+  name: string; // may be empty: a number is enough to call
   phone: string; // 10 digits
   role: string;
   asker: string;
@@ -97,7 +98,7 @@ export interface Call {
 }
 
 /** What the screens get: the phone number is masked, everything else is as saved. */
-export interface PersonView extends Omit<Person, "phone"> {
+export interface PersonView extends Omit<Person, "phone" | "owner"> {
   phoneMasked: string;
   active: Call | null;
   last: Call | null;

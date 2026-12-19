@@ -28,15 +28,16 @@ const fake = createServer((req, res) => {
   });
 }).listen(FAKE, "127.0.0.1");
 
-const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
+const boot = (port, env) => spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
   stdio: ["ignore", "pipe", "pipe"],
   env: {
     ...process.env, NEXT_DIST: ".next-build", PGLITE_DIR: "memory://live", DATABASE_URL: "", CALL_PROVIDER: "halloo", HALLOO_BASE_URL: `http://127.0.0.1:${FAKE}`,
-    HALLOO_API_KEY: KEY, HALLOO_TRIGGER_PATH: "zara-pata-karo", HALLOO_WORKFLOW_ID: "147", APP_PIN: PIN, CRON_SECRET: CRON, RETRY_SECONDS: "1",
+    HALLOO_API_KEY: KEY, HALLOO_TRIGGER_PATH: "zara-pata-karo", HALLOO_WORKFLOW_ID: "147", APP_PIN: PIN, CRON_SECRET: CRON, RETRY_SECONDS: "1", OPEN_ACCESS: "", ...env,
   },
 });
+const apps = [boot(PORT, {}), boot(PORT + 2, { OPEN_ACCESS: "1", GUEST_HOURS: "0-24", PGLITE_DIR: "memory://guests" })];
 let log = "";
-app.stdout.on("data", (d) => (log += d)); app.stderr.on("data", (d) => (log += d));
+for (const a of apps) { a.stdout.on("data", (d) => (log += d)); a.stderr.on("data", (d) => (log += d)); }
 
 const url = (p) => `http://127.0.0.1:${PORT}/api${p}`;
 let cookie = "";
@@ -130,11 +131,56 @@ try {
   assert.equal(p.last.status, "failed");
   assert.match(p.last.error, /402/);
   ok("a refused call says so");
+
+  // The public version: no PIN, no sign-up, every phone with its own private list.
+  const phone = () => {
+    let c = "";
+    return async (p, body, method = "POST") => {
+      const r = await fetch(`http://127.0.0.1:${PORT + 2}/api${p}`, { method, headers: { "Content-Type": "application/json", cookie: c }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
+      for (const s of r.headers.getSetCookie()) c = s.split(";")[0];
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    };
+  };
+  refuse = 0; reply = () => run({ call_disposition: "done", extracted_variables: { answer_1: "5 baje", clear_answer: true, summary_line: "5 baje aayega" } });
+  const a = phone(), b = phone();
+  const open = await until("open server", () => a("/state"));
+  assert.deepEqual([open.body.locked, open.body.guest, open.body.people.length], [false, true, 0]);
+  const quick = (n) => ({ phone: n, asker: "Asha", questions: ["आज माल कितने बजे तक आएगा?"] });
+  const mine = (await a("/people", quick("9000000011"))).body.id;
+  assert.ok(mine);
+  assert.equal((await a(`/people/${mine}/call`)).status, 200);
+  assert.match(started.at(-1).initial_context.opening_line, /^नमस्ते जी, ये .+ की तरफ़ से AI/);
+  const answered = await until("guest answer", async () => { const x = (await a("/state")).body.people[0]; return x.last && !x.active && x; });
+  assert.equal(answered.last.result.headline, "5 baje aayega");
+  ok("a new phone goes from nothing to an answer with only a number");
+
+  await b("/state");
+  const spy = (await b("/state", { personId: mine })).body;
+  assert.deepEqual([spy.people, spy.recent, spy.history.calls], [[], [], []]);
+  for (const [p, m] of [[`/people/${mine}`, "GET"], [`/people/${mine}`, "PUT"], [`/people/${mine}`, "PATCH"]]) assert.equal((await b(p, quick("9000000012"), m)).status, 404);
+  assert.equal((await b(`/people/${mine}/call`)).status, 400);
+  await b(`/people/${mine}`, {}, "DELETE");
+  assert.equal((await a("/state")).body.people.length, 1);
+  ok("one phone cannot see, change, call or delete another's people");
+
+  let sentNow = started.length, stopped;
+  for (let i = 0; i < 8 && !stopped; i++) {
+    const { id: x } = (await a("/people", quick(`90000001${10 + i}`))).body;
+    const r = await a(`/people/${x}/call`);
+    if (r.status !== 200) stopped = r.body.error;
+    await a(`/people/${x}`, {}, "DELETE"); // deleting must not give calls back
+  }
+  assert.equal(started.length - sentNow, 4);
+  assert.match(stopped, /5 free call/);
+  sentNow = started.length;
+  for (let i = 0; i < 4; i++) { const g = phone(); const { id: x } = (await g("/people", quick("9000000099"))).body; await g(`/people/${x}/call`); }
+  assert.equal(started.length - sentNow, 3);
+  ok("five calls a day per phone, three a day to any one number");
   assert.ok(!log.includes(KEY) && !log.includes(PIN));
   console.log("\nAll live-mode checks passed");
 } catch (e) {
   console.error("\nFAILED", e);
   process.exitCode = 1;
 } finally {
-  app.kill(); fake.close(); fake.closeAllConnections();
+  for (const a of apps) a.kill(); fake.close(); fake.closeAllConnections();
 }

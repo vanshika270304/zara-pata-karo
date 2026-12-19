@@ -35,6 +35,16 @@ select cron.schedule('zara-pata-karo', '* * * * *', $$
 $$);
 ```
 
+## Sabke liye kholna (bina PIN, bina sign-up)
+
+`OPEN_ACCESS=1` daalo. Phir link kholne wala koi bhi 10 second mein call kar sakta hai. Call **aapke** Halloo credits se jayegi.
+
+- Har phone ki apni private list. Ek phone doosre ke log ya jawab nahi dekh sakta.
+- Ek phone se din mein 5 call, ek number par sab guests milakar 3, sab guests ki total 25. Subah 8 se raat 9 tak.
+- Guest ki har ghante wali call bhi inhi 5 mein gini jayegi.
+- Aap apni list ke liye `APNA-LINK/#/pin` par PIN daalo. Aapki calls par guest limit nahi lagti, sirf `MAX_CALLS_PER_DAY`.
+- Guest browser ka data saaf kare to uski list chali jayegi, kyunki login nahi hai.
+
 ## 3. Phone par
 
 - **Android Chrome:** "Contacts se chuno" aur notification dono chalte hain (Vercel link par).

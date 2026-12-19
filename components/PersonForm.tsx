@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { openingLine } from "@/lib/hindi";
 import { IDEAS } from "@/lib/presets";
 import type { PersonView, Schedule } from "@/lib/types";
@@ -11,15 +11,22 @@ const ALL = [0, 1, 2, 3, 4, 5, 6];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // shown Monday first
 const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-export default function PersonForm({ person, onDone, onCancel }: {
-  person?: PersonView; onDone: (id: string | null) => void; onCancel: () => void;
+/**
+ * New: a number, a question, call. Everything else waits behind one link.
+ * Edit: all of it, open.
+ */
+export default function PersonForm({ person, first, onDone, onCancel }: {
+  person?: PersonView; first?: boolean; onDone: (id: string | null, call?: boolean) => void; onCancel?: () => void;
 }) {
+  const [more, setMore] = useState(!!person);
+  const [own, setOwn] = useState(!!person); // writing their own question
+  const callAfter = useRef(false);
   const [name, setName] = useState(person?.name ?? "");
   const [phone, setPhone] = useState("");
   const [numbers, setNumbers] = useState<string[]>([]);
   const [asker, setAsker] = useState(person?.asker ?? "");
   const [askAsker, setAskAsker] = useState(!!person);
-  const [questions, setQuestions] = useState(person?.questions ?? [""]);
+  const [questions, setQuestions] = useState<string[]>(person?.questions ?? [...IDEAS[0].questions]);
   const [schedule, setSchedule] = useState<Schedule>(person?.schedule ?? { type: "tap" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -35,7 +42,6 @@ export default function PersonForm({ person, onDone, onCancel }: {
   }, [person]);
 
   const setQ = (i: number, v: string) => setQuestions((q) => q.map((x, j) => (j === i ? v : x)));
-  const addIdea = (qs: readonly string[]) => setQuestions((old) => [...new Set([...old.filter((x) => x.trim()), ...qs])].slice(0, 4));
   const empty = questions.every((q) => !q.trim());
 
   async function pickContact() {
@@ -59,7 +65,7 @@ export default function PersonForm({ person, onDone, onCancel }: {
     try {
       const r = await api(person ? `/api/people/${person.id}` : "/api/people", person ? "PUT" : "POST", { name, phone, role: person?.role ?? "", asker, questions, schedule });
       if (asker.trim()) localStorage.setItem(ASKER, asker.trim());
-      onDone(r.id);
+      onDone(r.id, callAfter.current);
     } catch (err) {
       setError((err as Error).message); setSaving(false);
     }
@@ -78,41 +84,53 @@ export default function PersonForm({ person, onDone, onCancel }: {
   ];
 
   return (
-    <form className="page form" onSubmit={save}>
-      <header className="bar">
-        <button type="button" className="ghost" onClick={onCancel} aria-label="Band karo"><Icon n="x" /></button>
-        <h1>{person ? "Badlo" : "Naya"}</h1><span />
-      </header>
+    <form className={`page form ${first ? "first" : ""}`} onSubmit={save}>
+      {!first && (
+        <header className="bar">
+          <button type="button" className="ghost" onClick={onCancel} aria-label="Band karo"><Icon n="x" /></button>
+          <h1>{person ? "Badlo" : "Naya"}</h1><span />
+        </header>
+      )}
 
       <section>
-        <h2>Kisko call karna hai?</h2>
-        {canPick && <button type="button" className="soft wide" onClick={pickContact}><Icon n="book" /> Contacts se chuno</button>}
+        {!person && <p className="lead">Kisse kya pata karna hai?</p>}
         <div className="group">
-          <label><span>Naam</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Prakash ji" maxLength={40} required autoComplete="off" /></label>
-          <label><span>Number</span>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" type="tel" autoComplete="off" placeholder={person ? person.phoneMasked : "10 digit mobile"} required={!person} />
-          </label>
-          {askAsker && <label><span>Aapka naam</span><input value={asker} onChange={(e) => setAsker(e.target.value)} placeholder="Call mein bola jayega" maxLength={40} /></label>}
+          <div className="q">
+            <label className="field"><span>Number</span>
+              <input className="num" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" type="tel" autoComplete="off" autoFocus={!person}
+                placeholder={person ? person.phoneMasked : "10 digit mobile"} required={!person} />
+            </label>
+            {canPick && <button type="button" className="ghost pick" onClick={pickContact} aria-label="Contacts se chuno" title="Contacts se chuno"><Icon n="book" /></button>}
+          </div>
+          {more && <label className="field"><span>Unka naam</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Prakash ji" maxLength={40} autoComplete="off" /></label>}
+          {(askAsker || more) && <label className="field"><span>Aapka naam</span><input value={asker} onChange={(e) => setAsker(e.target.value)} placeholder="Call mein bolenge" maxLength={40} autoComplete="given-name" required={!person} /></label>}
         </div>
         {numbers.length > 1 && <div className="chips">{numbers.map((n) => <button type="button" key={n} aria-pressed={phone === n} onClick={() => setPhone(n)}>{n}</button>)}</div>}
       </section>
 
       <section>
         <h2>Kya poochna hai?</h2>
-        <div className="group">
-          {questions.map((q, i) => (
-            <div className="q" key={i}>
-              <input value={q} onChange={(e) => setQ(i, e.target.value)} placeholder="Sawaal likho ya bolo" maxLength={160} aria-label={`Sawaal ${i + 1}`} required={i === 0} />
-              <MicButton label="Sawaal bolo" onText={(t) => setQ(i, t)} />
-              {questions.length > 1 && <button type="button" className="ghost" aria-label={`Sawaal ${i + 1} hatao`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><Icon n="x" /></button>}
-            </div>
-          ))}
-          {!empty && questions.length < 4 && <button type="button" className="add-q" onClick={() => setQuestions([...questions, ""])}><Icon n="plus" /> Aur sawaal</button>}
-        </div>
-        {empty && <div className="chips">{IDEAS.map((x) => <button type="button" key={x.label} onClick={() => addIdea(x.questions)}>{x.label}</button>)}</div>}
+        {!person && (
+          <div className="chips tight">
+            {IDEAS.map((x) => <button type="button" key={x.label} aria-pressed={!own && questions[0] === x.questions[0]} onClick={() => { setOwn(false); setQuestions([...x.questions]); }}>{x.label}</button>)}
+            <button type="button" aria-pressed={own} onClick={() => { setOwn(true); setQuestions([""]); }}>Apna sawaal</button>
+          </div>
+        )}
+        {own && (
+          <div className={`group ${person ? "" : "gap"}`}>
+            {questions.map((q, i) => (
+              <div className="q" key={i}>
+                <input value={q} onChange={(e) => setQ(i, e.target.value)} placeholder="Sawaal likho ya bolo" maxLength={160} aria-label={`Sawaal ${i + 1}`} required={i === 0} autoFocus={!person && i === 0} />
+                <MicButton label="Sawaal bolo" onText={(t) => setQ(i, t)} />
+                {questions.length > 1 && <button type="button" className="ghost" aria-label={`Sawaal ${i + 1} hatao`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><Icon n="x" /></button>}
+              </div>
+            ))}
+            {!empty && questions.length < 4 && <button type="button" className="add-q" onClick={() => setQuestions([...questions, ""])}><Icon n="plus" /> Aur sawaal</button>}
+          </div>
+        )}
       </section>
 
-      <section>
+      {more && <section>
         <h2>Apne aap call karni hai?</h2>
         <div className="group">
           <button type="button" className="line" role="switch" aria-checked={schedule.type !== "tap"}
@@ -148,16 +166,26 @@ export default function PersonForm({ person, onDone, onCancel }: {
             </div>
           )}
         </div>
-      </section>
+      </section>}
 
-      {name.trim() && !empty && <p className="hint">Call aise shuru hogi: <span lang="hi">{openingLine(name, asker, questions.find((q) => q.trim()) ?? "")}</span></p>}
+      {!empty && <p className="hint">AI bolegi: <span lang="hi">{openingLine(name, asker, questions.find((q) => q.trim()) ?? "")}</span></p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="sticky"><button className="primary" disabled={saving}>{saving ? "Save ho raha hai" : "Save"}</button></div>
+      <div className="sticky">
+        {person || schedule.type !== "tap" ? (
+          <button className="primary" disabled={saving} onClick={() => { callAfter.current = false; }}>{saving ? "Save ho raha hai" : "Save"}</button>
+        ) : (
+          <>
+            <button className="primary" disabled={saving} onClick={() => { callAfter.current = true; }}><Icon n="phone" fill /> {saving ? "Call lag rahi hai" : "Abhi call karo"}</button>
+            <button className="primary second" disabled={saving} onClick={() => { callAfter.current = false; }}>Sirf save karo</button>
+          </>
+        )}
+      </div>
+      {!more && <button type="button" className="more" onClick={() => setMore(true)}>Naam ya schedule jodo</button>}
       {person && (
         <button type="button" className="delete" onClick={async () => {
-          if (!confirm(`${person.name} aur saare purane jawab hata dein? Ye wapas nahi aayenge.`)) return;
+          if (!confirm(`${person.name || person.phoneMasked} aur saare purane jawab hata dein? Ye wapas nahi aayenge.`)) return;
           try { await api(`/api/people/${person.id}`, "DELETE"); onDone(null); } catch (err) { setError((err as Error).message); }
-        }}>{person.name} ko hatao</button>
+        }}>{person.name || "Is number"} ko hatao</button>
       )}
     </form>
   );

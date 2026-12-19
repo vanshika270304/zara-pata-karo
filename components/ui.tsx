@@ -55,8 +55,10 @@ export const Icon = ({ n, fill }: { n: string; fill?: boolean }) => (
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[n]} /></svg>
 );
 
+/** A number is enough to call, so a person may have no name yet. */
+export const title = (p: PersonView) => p.name || p.phoneMasked;
 export const Avatar = ({ name, big }: { name: string; big?: boolean }) => (
-  <span className={`avatar ${big ? "big" : ""}`} aria-hidden>{[...name.trim()][0]?.toUpperCase()}</span>
+  <span className={`avatar ${big ? "big" : ""}`} aria-hidden>{[...name.trim()][0]?.toUpperCase() ?? <Icon n="book" />}</span>
 );
 
 /** Seconds since the call began, counting while it runs. */
@@ -72,7 +74,7 @@ export function Timer({ call }: { call: Call }) {
 
 export function RoundCall({ p, busy, onCall }: { p: PersonView; busy: boolean; onCall: (p: PersonView) => void }) {
   return (
-    <button className="round-call" disabled={!!p.active || busy} onClick={() => onCall(p)} aria-label={`${p.name} ko call karo`}><Icon n="phone" fill /></button>
+    <button className="round-call" disabled={!!p.active || busy} onClick={() => onCall(p)} aria-label={`${title(p)} ko call karo`}><Icon n="phone" fill /></button>
   );
 }
 

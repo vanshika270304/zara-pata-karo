@@ -1,9 +1,10 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { providerName } from "./config.ts";
+import { OWNER, openAccess, providerName } from "./config.ts";
 import { metaGet, metaSet } from "./db.ts";
 
 const COOKIE = "zpk";
+const GUEST = "zpk_me";
 const pin = () => (process.env.APP_PIN || "").trim();
 const token = () => createHmac("sha256", pin()).update("zara-pata-karo-session").digest("hex");
 const same = (a: string, b: string) => {
@@ -14,11 +15,21 @@ const same = (a: string, b: string) => {
 /** Only the demo, where no phone can ring, may run without a PIN. */
 export const pinNeeded = () => providerName() !== "demo" || !!pin();
 
-export async function signedIn(): Promise<boolean> {
-  if (!pinNeeded()) return true;
-  if (!pin()) return false;
-  const c = (await cookies()).get(COOKIE)?.value;
-  return !!c && same(c, token());
+/**
+ * Whose list this phone sees: the owner's, a guest's own, or none (locked).
+ * A guest needs no sign-up. Their phone holds a long random key, and only its fingerprint is stored here.
+ */
+export async function whoami(): Promise<string | null> {
+  if (!pinNeeded()) return OWNER;
+  const jar = await cookies();
+  const c = jar.get(COOKIE)?.value;
+  if (pin() && c && same(c, token())) return OWNER;
+  if (!openAccess()) return null;
+  let key = jar.get(GUEST)?.value;
+  if (!key || !/^[a-f0-9]{48}$/.test(key)) key = randomBytes(24).toString("hex");
+  // Set again on every visit, so a list in daily use never expires.
+  jar.set(GUEST, key, { httpOnly: true, sameSite: "lax", secure: !!process.env.VERCEL, path: "/", maxAge: 60 * 60 * 24 * 365 });
+  return `g:${createHash("sha256").update(key).digest("hex")}`;
 }
 
 const TRIES = 8;

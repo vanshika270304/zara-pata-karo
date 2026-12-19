@@ -1,21 +1,21 @@
 import { bad, guarded } from "@/lib/api";
 import { getDb, json } from "@/lib/db";
-import { getPerson } from "@/lib/engine";
+import { ownPerson } from "@/lib/engine";
 import { readPerson } from "@/lib/validate";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /** Only used to dial by hand when something is urgent. */
 export const GET = (_: Request, { params }: Ctx) =>
-  guarded(async () => {
-    const p = await getPerson((await params).id);
+  guarded(async (owner) => {
+    const p = await ownPerson((await params).id, owner);
     return p ? { tel: `tel:+91${p.phone}` } : bad("Ye banda nahi mila", 404);
   });
 
 export const PUT = (req: Request, { params }: Ctx) =>
-  guarded(async () => {
+  guarded(async (owner) => {
     const { id } = await params;
-    const old = await getPerson(id);
+    const old = await ownPerson(id, owner);
     if (!old) return bad("Ye banda nahi mila", 404);
     const r = readPerson(await req.json().catch(() => null), old.phone);
     if ("error" in r) return bad(r.error);
@@ -33,15 +33,16 @@ export const PUT = (req: Request, { params }: Ctx) =>
 
 /** Pause or resume the schedule. Resuming never places calls that were missed while paused. */
 export const PATCH = (req: Request, { params }: Ctx) =>
-  guarded(async () => {
+  guarded(async (owner) => {
     const { id } = await params;
     const on = (await req.json().catch(() => ({})))?.schedule_on === true;
+    if (!(await ownPerson(id, owner))) return bad("Ye banda nahi mila", 404);
     const db = await getDb();
     await db.q("update people set schedule_on=$2, schedule_set_at=$3 where id=$1", [id, on, Date.now()]);
     if (!on) await db.q("update calls set status='cancelled' where person_id=$1 and status='waiting'", [id]);
   });
 
 export const DELETE = (_: Request, { params }: Ctx) =>
-  guarded(async () => {
-    await (await getDb()).q("delete from people where id=$1", [(await params).id]);
+  guarded(async (owner) => {
+    await (await getDb()).q("delete from people where id=$1 and owner=$2", [(await params).id, owner]);
   });

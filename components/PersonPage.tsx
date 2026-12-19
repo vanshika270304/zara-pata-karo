@@ -1,7 +1,7 @@
 "use client";
 import { istDayStart } from "@/lib/time";
 import type { Call, PersonView } from "@/lib/types";
-import { api, Avatar, clock, headlineOf, Icon, scheduleLine, severityOf, stageText, Timer, when } from "./ui";
+import { api, Avatar, clock, headlineOf, Icon, scheduleLine, severityOf, stageText, Timer, title, when } from "./ui";
 
 export default function PersonPage({ p, calls, busy, demo, onCall, onBack, onEdit, onChanged, onError }: {
   p: PersonView; calls: Call[] | null; busy: boolean; demo: boolean; onCall: (p: PersonView) => void;
@@ -30,8 +30,8 @@ export default function PersonPage({ p, calls, busy, demo, onCall, onBack, onEdi
 
       <div className={`who ${p.active ? "ringing" : ""}`}>
         <Avatar name={p.name} big />
-        <h1>{p.name}</h1>
-        {p.active ? <p className="stage" role="status">{stageText(p.active)} <Timer call={p.active} /></p> : <p>{p.phoneMasked}</p>}
+        <h1>{title(p)}</h1>
+        {p.active ? <p className="stage" role="status">{stageText(p.active)} <Timer call={p.active} /></p> : p.name ? <p>{p.phoneMasked}</p> : <button className="text-btn" onClick={onEdit}>Naam jodo</button>}
         {p.active && demo && <p className="hint">Demo hai, asli phone nahi baj raha</p>}
       </div>
 

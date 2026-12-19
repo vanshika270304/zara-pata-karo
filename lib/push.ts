@@ -14,21 +14,21 @@ async function keys(): Promise<Keys> {
 }
 export const publicKey = async () => (await keys()).publicKey;
 
-export async function saveSub(sub: any): Promise<boolean> {
+export async function saveSub(sub: any, owner: string): Promise<boolean> {
   const ok =
     typeof sub?.endpoint === "string" && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000 && sub.keys?.p256dh && sub.keys?.auth;
   if (!ok) return false;
   const clean = { endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } };
   await (await getDb()).q(
-    "insert into push_subs (endpoint,sub,created_at) values ($1,$2::text::jsonb,$3) on conflict (endpoint) do update set sub=excluded.sub",
-    [clean.endpoint, json(clean), Date.now()],
+    "insert into push_subs (endpoint,sub,created_at,owner) values ($1,$2::text::jsonb,$3,$4) on conflict (endpoint) do update set sub=excluded.sub, owner=excluded.owner",
+    [clean.endpoint, json(clean), Date.now(), owner],
   );
   return true;
 }
 
-export async function sendPush(n: { title: string; body: string; tag: string; url: string; urgent?: boolean }) {
+export async function sendPush(owner: string, n: { title: string; body: string; tag: string; url: string; urgent?: boolean }) {
   const db = await getDb();
-  const subs = await db.q<{ endpoint: string; sub: any }>("select endpoint, sub from push_subs order by created_at desc limit 20");
+  const subs = await db.q<{ endpoint: string; sub: any }>("select endpoint, sub from push_subs where owner=$1 order by created_at desc limit 20", [owner]);
   if (!subs.length) return;
   const vapidDetails = { subject: "https://zara-pata-karo.example.com", ...(await keys()) };
   await Promise.all(subs.map(async ({ endpoint, sub }) => {

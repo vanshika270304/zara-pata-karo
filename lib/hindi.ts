@@ -63,7 +63,7 @@ export const toHindi = (s: string) => s.replace(/[A-Za-z]+/g, word).trim();
 const bare = (s: string) => toHindi(s).replace(/\s*जी\s*$/u, "").trim();
 
 /** "प्रकाश जी" for the person, however the name was typed. */
-export const spokenName = (name: string) => `${bare(name)} जी`;
+export const spokenName = (name: string) => `${bare(name)} जी`.trim();
 export const spokenAsker = (asker: string) => (asker.trim() ? toHindi(asker) : "");
 
 /** The exact first line of the call. It always says this is an AI, and who it is from. */
