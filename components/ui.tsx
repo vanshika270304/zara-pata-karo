@@ -13,10 +13,20 @@ export function when(ms: number, now = Date.now()) {
   if (Math.abs(d) === 1) return `Kal ${clock(ms)}`;
   return `${new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short" }).format(ms)}, ${clock(ms)}`;
 }
+export function dayName(start: number) {
+  const d = Math.round((istDayStart(Date.now()) - start) / 86_400_000);
+  return d === 0 ? "Aaj" : d === 1 ? "Kal" : new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "long" }).format(start);
+}
 export const clockHm = (s: string) => clock(istDayStart(Date.now()) + hm(s));
 
 export const DAYS = ["Ravi", "Som", "Mangal", "Budh", "Guru", "Shukra", "Shani"];
-const dayWords = (days?: number[]) => (!days || days.length === 7 ? "Roz" : [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join(", "));
+/** "Som se Shani" for a run of days, names otherwise. */
+const dayWords = (days?: number[]) => {
+  if (!days || days.length === 7) return "Roz";
+  const d = days.map((x) => (x + 6) % 7).sort((a, b) => a - b); // week starts on Monday
+  const name = (x: number) => DAYS[(x + 1) % 7];
+  return d.length > 2 && d[d.length - 1] - d[0] === d.length - 1 ? `${name(d[0])} se ${name(d[d.length - 1])}` : d.map(name).join(", ");
+};
 export function scheduleLine(s: Schedule) {
   if (s.type === "hourly") return `${dayWords(s.days)}, har ghante ${clockHm(s.from)} se ${clockHm(s.to)}`;
   if (s.type === "daily") return `${dayWords(s.days)}, ${clockHm(s.at)}`;
@@ -47,6 +57,7 @@ const PATHS: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
   x: "M6 6l12 12M18 6L6 18",
   book: "M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20a7 7 0 0 1 14 0",
+  answer: "M20 11.500a7.500 7.500 0 0 1-7.500 7.500c-1.200 0-2.300-.25-3.300-.7L4 20l1.700-4.600A7.500 7.500 0 1 1 20 11.500zM9.200 11.700l2.200 2.200 4-4.200",
   home: "M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.500A1.5 1.5 0 0 1 4 19z",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.500V12l3 2",
 };

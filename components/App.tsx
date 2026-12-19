@@ -1,20 +1,22 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { istDayStart } from "@/lib/time";
 import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import type { Call, PersonView } from "@/lib/types";
 import PersonForm from "./PersonForm";
 import PersonPage from "./PersonPage";
-import { api, Avatar, headlineOf, Icon, isBad, RoundCall, severityOf, stageText, Timer, title, when } from "./ui";
+import { Answers, CallLog, Saved } from "./Tabs";
+import { api, headlineOf, Icon, isBad, severityOf, title } from "./ui";
 
 interface State {
   mode: "demo" | "halloo" | "bolna"; locked: boolean; guest?: boolean; missing: string[]; people?: PersonView[]; recent?: Call[];
   history?: { personId: string; calls: Call[] } | null; pushKey?: string;
 }
-type Route = { at: "home" | "calls" | "new" | "pin" } | { at: "person" | "edit"; id: string };
+type Route = { at: "home" | "saved" | "calls" | "new" | "pin" } | { at: "person" | "edit"; id: string };
 
 function readRoute(): Route {
   const [, a, b] = window.location.hash.split("/");
-  if (a === "new" || a === "calls" || a === "pin") return { at: a };
+  if (a === "new" || a === "calls" || a === "saved" || a === "pin") return { at: a };
   if ((a === "p" || a === "edit") && b) return { at: a === "p" ? "person" : "edit", id: b };
   return { at: "home" };
 }
@@ -24,7 +26,7 @@ export default function App() {
   const [s, setS] = useState<State | null>(null);
   const [offline, setOffline] = useState(false);
   const [route, setRoute] = useState<Route>({ at: "home" });
-  const [tab, setTab] = useState<"home" | "calls">("home");
+  const [tab, setTab] = useState<"home" | "saved" | "calls">("home");
   const [wide, setWide] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id?: string } | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export default function App() {
     const onHash = () => {
       const r = readRoute();
       setRoute(r);
-      if (r.at === "home" || r.at === "calls") setTab(r.at);
+      if (r.at === "home" || r.at === "saved" || r.at === "calls") setTab(r.at);
       window.scrollTo(0, 0);
     };
     const mq = window.matchMedia("(min-width: 900px)");
@@ -132,51 +134,16 @@ export default function App() {
   if (!s) return <main className="splash"><h1>Zara pata karo</h1><p>{offline ? "Connect nahi ho raha. Dobara try kar raha hai." : ""}</p></main>;
   if (s.locked || (route.at === "pin" && s.guest)) return <Lock missing={s.missing} onIn={async () => { if (route.at === "pin") go("/"); await refresh(); }} />;
 
-  const homeView = people.length === 0 ? (
-    <PersonForm key="first" first onDone={saved} />
-  ) : (
-    <ul className="group people">
-      {sorted.map((p) => {
-        const sev = p.active ? "" : severityOf(p.last);
-        return (
-          <li key={p.id} className={`${sev} ${wide && shownId === p.id ? "sel" : ""}`}>
-            <a href={`#/p/${p.id}`}>
-              <Avatar name={p.name} />
-              <span className="mid">
-                <b>{title(p)}</b>
-                {p.active ? <span className="ans on">{stageText(p.active)} <Timer call={p.active} /></span>
-                  : p.last ? <span className="ans">{headlineOf(p.last)}</span>
-                  : <span className="ans quiet" lang="hi">{p.questions[0]}</span>}
-                {!p.active && (p.last || p.nextAt) && (
-                  <small>{[p.last && when(p.last.finished_at!), p.retryAt ? `${when(p.retryAt)} par phir try` : p.nextAt && `Agli call apne aap, ${when(p.nextAt)}`].filter(Boolean).join(" · ")}</small>
-                )}
-              </span>
-            </a>
-            <RoundCall p={p} busy={calling === p.id} onCall={onCall} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-
   const recent = s.recent ?? [];
-  const callsView = recent.length === 0 ? <div className="empty"><p>Yahan saari calls aur unke jawab dikhenge.</p></div> : (
-    <ul className="group recent">
-      {recent.map((c) => {
-        const p = people.find((x) => x.id === c.person_id);
-        return p && (
-          <li key={c.id} className={severityOf(c)}>
-            <a href={`#/p/${p.id}`}><span className="mid"><b>{title(p)}</b><span className="ans">{headlineOf(c)}</span></span><time>{when(c.finished_at!)}</time></a>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const start = istDayStart(Date.now());
+  const todays = recent.filter((c) => c.result && c.finished_at! >= start);
+  const trouble = todays.filter((c) => isBad(c)).length;
+  const view = { people, recent, selected: wide ? shownId : undefined, calling, onCall };
 
   const main = (
     <div className="col">
       <header className="title">
-        <h1>{tab === "calls" ? "Calls" : "Zara pata karo"}</h1>
+        <h1>{tab === "calls" ? "Call log" : tab === "saved" && people.length > 0 ? "Saved" : "Zara pata karo"}</h1>
         {s.mode === "demo" && (
           <label className="demo"><span>Demo</span>
             <select value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)} aria-label="Demo mein kaisa jawab aaye">
@@ -188,11 +155,13 @@ export default function App() {
       </header>
       {s.missing.length > 0 && <p className="error">Call abhi nahi lagegi. Ye set karna baaki hai: {s.missing.join(", ")}</p>}
       {offline && <p className="error" role="status">Connection nahi hai. Purana jawab dikh raha hai.</p>}
-      {tab === "calls" ? callsView : homeView}
+      {tab === "home" && todays.length > 0 && <p className="today">Aaj {todays.length} jawab{trouble > 0 && <b>, {trouble} mein problem</b>}</p>}
+      {tab === "calls" ? <CallLog {...view} /> : people.length === 0 ? <PersonForm key="first" first onDone={saved} /> : tab === "saved" ? <Saved {...view} /> : <Answers {...view} />}
       <nav className="tabs" aria-label="Menu">
-        <a href="#/" aria-current={tab === "home" ? "page" : undefined}><Icon n="home" />Home</a>
+        <a href="#/" aria-current={tab === "home" ? "page" : undefined}><Icon n="answer" />Jawab</a>
+        <a href="#/saved" aria-current={tab === "saved" ? "page" : undefined}><Icon n="book" />Saved</a>
+        <a href="#/calls" aria-current={tab === "calls" ? "page" : undefined}><Icon n="clock" />Call log</a>
         <a href="#/new" className="plus" aria-label="Naya jodo"><Icon n="plus" /></a>
-        <a href="#/calls" aria-current={tab === "calls" ? "page" : undefined}><Icon n="clock" />Calls</a>
       </nav>
     </div>
   );
@@ -201,7 +170,7 @@ export default function App() {
     route.at === "new" ? <PersonForm key="new" onCancel={() => go("/")} onDone={saved} />
     : route.at === "edit" && shown ? <PersonForm key={shown.id} person={shown} onCancel={() => go(`/p/${shown.id}`)} onDone={saved} />
     : shown ? <PersonPage p={shown} calls={s.history?.personId === shown.id ? s.history.calls : null} busy={calling === shown.id} demo={s.mode === "demo"} onCall={onCall}
-        onBack={() => go(tab === "calls" ? "/calls" : "/")} onEdit={() => go(`/edit/${shown.id}`)} onChanged={refresh} onError={fail} />
+        onBack={() => go(tab === "home" ? "/" : `/${tab}`)} onEdit={() => go(`/edit/${shown.id}`)} onChanged={refresh} onError={fail} />
     : null;
 
   return (

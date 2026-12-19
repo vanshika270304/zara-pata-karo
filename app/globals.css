@@ -57,7 +57,27 @@ svg { flex: none; }
 .recent time { flex: none; padding-top: 2px; }
 .recent .unclear .ans, .recent .missed .ans { color: var(--soft); }
 
-/* Footer: Home, add, Calls */
+.block { margin-bottom: 26px; }
+.today { margin: -12px 2px 18px; color: var(--soft); } .today b { color: var(--red); font-weight: 500; }
+.plan { color: var(--green); }
+.live { margin-bottom: 14px; box-shadow: inset 0 0 0 1.5px var(--green); }
+.live a { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; } .live b { font-weight: 600; }
+
+/* Jawab: one card a person, readable at a glance */
+.cards { display: grid; gap: 12px; }
+.card { background: var(--card); border-radius: var(--r); }
+.card a { display: grid; gap: 6px; padding: 16px 18px 18px; border-radius: inherit; }
+.card .top { display: flex; justify-content: space-between; gap: 12px; } .card .top b { font-weight: 500; color: var(--soft); } .card time { flex: none; }
+.card .big { font-size: 1.4375rem; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
+.card .sub { color: var(--soft); font-size: .9375rem; }
+.card .qa1 { display: grid; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 4px; } .card .qa1 span:first-child { color: var(--soft); font-size: .9375rem; } .card .qa1 span:last-child { font-weight: 500; }
+.card.unclear .big { font-size: 1.1875rem; font-weight: 500; }
+.card.problem { background: var(--red-tint); } .card.problem .big { color: var(--red); }
+.card.problem :is(.top b, time, .sub, .qa1 span:first-child) { color: #7a3a35; } .card.problem .qa1 { border-color: #efcfcb; }
+.card.emergency { background: var(--red); color: #fff; } .card.emergency :is(.top b, time, .sub, .qa1 span:first-child) { color: #fff; } .card.emergency .qa1 { border-color: rgb(255 255 255 / .3); }
+.card.sel { box-shadow: 0 0 0 2px var(--green); }
+
+/* Footer: answers, saved people, call log, add */
 .tabs { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; background: rgb(255 255 255 / .94); backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
 .tabs a { flex: 1; max-width: 170px; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: .8125rem; font-weight: 500; color: var(--soft); border-radius: 14px; }
 .tabs [aria-current] { color: var(--green); font-weight: 600; }
