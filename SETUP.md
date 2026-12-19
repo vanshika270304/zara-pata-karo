@@ -1,6 +1,6 @@
 # Asli call chalu karne ke steps
 
-Laptop par step 1 ho chuka hai: **asli calls chalu hain**. Vercel par abhi demo hai, step 2 dekho.
+Laptop par step 1 ho chuka hai: **asli calls chalu hain**. Vercel par bhi asli calls chalu hain.
 Bina `.env.local` ke app demo mode mein chalti hai: koi phone nahi bajta, jawab banawati hote hain.
 Key, PIN aur password sirf aap daaloge. Chat mein kabhi mat bhejna.
 
@@ -20,15 +20,15 @@ Jab tak laptop on hai aur app chal rahi hai, schedule wali calls bhi jayengi.
 
 ## 2. Vercel par daalna
 
-Link ban chuka hai: https://zara-pata-karo.vercel.app. Abhi **demo mode** mein hai: koi phone nahi bajta, aur har phone ki apni private list hai. Naya Supabase database (`zara-pata-karo-db`) bhi juda hua hai.
+Link ban chuka hai: https://zara-pata-karo.vercel.app. **Asli calls chalu hain**, aur har phone ki apni private list hai. Database: Supabase (`zara-pata-karo-db`).
 
-Asli calls chalu karne ke liye project folder mein ye chalao:
+Key ya PIN badalna ho to project folder mein ye dobara chalao:
 
 ```powershell
 npm run go-live
 ```
 
-Ye naya PIN poochega (type karte waqt dikhega nahi), phir poochega ki link wale sab log bina PIN call kar sakte hain ya nahi. Baaki khud karta hai: `.env.local` ki calling key Vercel mein daalna, deploy, aur har minute wala timer (Supabase `pg_cron`). Uske baad apni list `LINK/#/pin` par kholo.
+Ye naya PIN poochega (type karte waqt dikhega nahi), phir poochega ki link wale sab log bina PIN call kar sakte hain ya nahi. Baaki khud karta hai: `.env.local` ki calling key Vercel mein daalna, aur deploy. Har minute wala timer (Supabase `pg_cron`) app khud chalu karti hai. Uske baad apni list `LINK/#/pin` par kholo.
 
 ## Sabke liye kholna (bina PIN, bina sign-up)
 

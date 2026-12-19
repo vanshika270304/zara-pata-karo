@@ -6,7 +6,9 @@ Every day people make the same small phone calls. *"Maal kab aayega?" "Kaam ho g
 
 Save a person and what you ask them, once. After that an AI makes the call in Hindi, when you tap or on a schedule, gets past the vague reply, and puts one clear answer on your screen.
 
-![Answers, one person's call, and adding a new one](public/screens.png)
+**Live:** https://zara-pata-karo.vercel.app. No sign-up. Calls there are real, so try it on your own number.
+
+![First visit, choosing a question, and the answers](public/screens.png)
 
 *Sample people and demo calls.*
 
@@ -67,13 +69,14 @@ answer on screen <- lib/result.ts <- transcript and answers
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 52 tests: schedules, retries, double calls, vague replies, times |
+| `npm test` | 51 tests: schedules, retries, double calls, vague replies, times |
 | `npm run test:live` | 12 checks of real-call mode against a fake calling service |
 | `npm run test:agent` | 27 typed conversations with the real agent, no phone rings (needs a key) |
 
 ## Honest limits
 
-- Automatic calls need the app to be running, or deployed with an every-minute timer.
+- On a laptop, automatic calls need the app to be running. The deployed app sets up its own every-minute timer.
+- There is no sign-up, so each phone keeps its own list. Clearing the browser's data loses it.
 - Picking from phone contacts works only in Chrome on Android.
 - The typed conversations check what the agent says, not how it sounds on a noisy line.
 - Only call people who know you and expect it.
