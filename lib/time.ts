@@ -35,6 +35,9 @@ export function dueSlot(s: Schedule, setAt: number, now: number): number | null 
 }
 
 /** The next time a call will go out on its own. */
+/** "21 Dec" */
+export const sayDate = (ms: number) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }).format(ms);
+
 /** "3:40 pm", or "Kal 12:10 am" when it falls on the next day. */
 export function sayTime(ms: number, now: number): string {
   const t = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(ms);

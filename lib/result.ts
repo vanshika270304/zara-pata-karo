@@ -1,6 +1,6 @@
 import type { Answer, Call, Extracted, Outcome, Person, Result } from "./types.ts";
-import { asksWhen, isVague, soundsDangerous, waitMinutes } from "./hindi.ts";
-import { sayTime } from "./time.ts";
+import { asksWhen, isVague, plainlyAnswers, soundsDangerous, waitDays, waitMinutes } from "./hindi.ts";
+import { sayDate, sayTime } from "./time.ts";
 
 type Ended = Extract<Outcome, { state: "ended" }>;
 
@@ -34,7 +34,8 @@ export function buildResult(person: Person, o: Ended, lastTotal: number | null, 
 
   const main = answers[0];
   const vague = !main?.a || isVague(main.q, `${main.a} ${said(x.summary)}`);
-  if (x.clear && !vague && asksWhen(main.q)) {
+  const clear = !vague && (!!x.clear || (!said(x.situation) && plainlyAnswers(main.q, main.a)));
+  if (clear && asksWhen(main.q)) {
     // "2 ghante" read an hour later would mislead, so the screen gives the time itself.
     const wait = waitMinutes(main.a);
     if (wait !== null) {
@@ -42,8 +43,10 @@ export function buildResult(person: Person, o: Ended, lastTotal: number | null, 
       notes.unshift(`Unhone kaha: "${main.a}"`);
       return { ...base, severity: "ok", headline: `Lagbhag ${sayTime(at, endedAt)} tak` };
     }
+    const days = waitDays(main.a);
+    if (days !== null) return { ...base, severity: "ok", headline: `${cap(main.a.replace(/\s+(mein|me|में)\s*$/i, ""))}, ${sayDate(endedAt + days * 86_400_000)} tak` };
   }
-  if (x.clear && !vague) return { ...base, severity: "ok", headline: cap(said(x.summary) || main.a) };
+  if (clear) return { ...base, severity: "ok", headline: cap(said(x.summary) || main.a) };
   // "Maal kal hi bhej diya" answers no "kab?", yet it is exactly what the owner needs to see.
   const told = said(x.situation) || (main && !isVague(main.q, said(x.summary)) ? said(x.summary) : "");
   if (told) return { ...base, severity: "unclear", headline: cap(told) };

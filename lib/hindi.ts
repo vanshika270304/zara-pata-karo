@@ -138,6 +138,34 @@ export function waitMinutes(answer: string): number | null {
   }
   return found && n === null && total >= 1 && total <= 12 * 60 ? Math.round(total) : null;
 }
+/**
+ * Did they plainly answer? The AI's own "clear" mark is sometimes wrong ("2 din" to "kab tak?" came back as unclear),
+ * so the words decide: a time, day or number for "kab" and "kitne", a yes, no or done for "kya".
+ */
+export function plainlyAnswers(question: string, answer: string): boolean {
+  const a = answer.normalize("NFC").trim().toLowerCase();
+  if (!a || /dekh|shayad|maybe|koshish|pata nah|nah[io]n? pata|देख|शायद|कोशिश|पता नह|नहीं पता/.test(a)) return false;
+  const no = /nahi|नहीं/.test(a);
+  if (ASKS_AMOUNT.test(question) && !ASKS_YES.test(question)) {
+    if (no) return false;
+    if (/[\d०-९]|\b(kal|parso|subah|shaam|dopahar|raat)\b|कल|परसों|सुबह|शाम|दोपहर|रात/.test(a)) return true;
+    const w = a.split(/[\s,।.]+/);
+    return w.some((x, i) => NUM[x] !== undefined && /^(din|दिन|haft|हफ़?्त|mahin|महीन|ghant|घंट|minute|मिनट|baje|बजे|sau|सौ|hazaa?r|हज़?ार|piece|पीस|log|लोग)/.test(w[i + 1] ?? ""));
+  }
+  return ASKS_YES.test(question) && (no || (DONE.test(a) && !VAGUE.some((r) => r.test(a))));
+}
+/** "2 din" is 2, "ek hafta" is 7. Null for ranges and anything unsure, like waitMinutes. */
+export function waitDays(answer: string): number | null {
+  const a = answer.normalize("NFC").toLowerCase().replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966));
+  if (/pehle|पहले|late|लेट|nahi|नहीं|baje|बजे|ghant|घंट|[-–]/.test(a)) return null;
+  const w = a.split(/[\s,।.]+/).filter(Boolean);
+  const i = w.findIndex((x) => /^(din|दिन|haft|हफ़?्त)/.test(x));
+  const num = (x?: string) => (x === undefined ? undefined : /^\d+$/.test(x) ? Number(x) : NUM[x]);
+  const n = num(w[i - 1]);
+  if (i < 1 || n === undefined || num(w[i - 2]) !== undefined || !Number.isInteger(n)) return null;
+  const days = n * (/^(haft|ह)/.test(w[i]) ? 7 : 1);
+  return days >= 1 && days <= 60 ? days : null;
+}
 export const asksWhen = (q: string) => /कब|कितने बजे|कितनी देर|\bkab\b|kitne baje|kitni der|\bwhen\b/i.test(q);
 
 const DANGER =

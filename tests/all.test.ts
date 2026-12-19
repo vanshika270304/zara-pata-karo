@@ -113,6 +113,18 @@ describe("result", () => {
     assert.equal(r.severity, "unclear");
     assert.match(r.headline, /Saaf jawab nahi mila/);
   });
+  test("a plain answer counts even when the AI marks it unclear", () => {
+    const pay = { ...person(), questions: ["पेमेंट कब तक हो जाएगा?"] };
+    const said = (a: string, q = pay, summary = "") => buildResult(q, ended({ clear: false, answers: [a], theirWords: a, summary }), null, ist("2026-12-19T14:36"));
+    const r = said("2 din", pay, "Payment 2 din mein hoga"); // the real call of 2:36 pm
+    assert.deepEqual([r.headline, r.severity], ["2 din, 21 Dec tak", "ok"]);
+    for (const [a, h] of [["दो दिन में", "दो दिन, 21 Dec tak"], ["Ek hafta", "Ek hafta, 26 Dec tak"], ["Kal shaam", "Kal shaam"], ["2-3 din", "2-3 din"], ["5 baje", "5 baje"]])
+      assert.deepEqual([said(a).headline, said(a).severity], [h, "ok"], a);
+    for (const a of ["Dekhte hain", "Ho jayega", "Kal dekhte hain", "Pata nahi", "Jaldi", "Aaj nahi"]) assert.equal(said(a).severity, "unclear", a);
+    const work = { ...person(), questions: ["काम हो गया क्या?"] };
+    for (const a of ["Haan ho gaya", "Nahi", "Nahi hua"]) assert.equal(said(a, work).severity, "ok", a);
+    for (const a of ["Ho jayega", "Neend aa rahi hai", "Nahi pata"]) assert.equal(said(a, work).severity, "unclear", a);
+  });
   test("a reply that changes the plan is shown as said", () => {
     const r = buildResult({ ...person(), questions: ["माल कब आएगा?"] }, ended({ clear: false, answers: [""], situation: "maal kal hi bhej diya tha" }), null);
     assert.deepEqual([r.headline, r.severity], ["Maal kal hi bhej diya tha", "unclear"]);
