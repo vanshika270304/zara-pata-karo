@@ -6,3 +6,9 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 .vercel
+
+# Private notes: kept on this laptop, never on GitHub
+HANDOFF.md
+CLAUDE.md
+START-HERE.md
+/docs

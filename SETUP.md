@@ -7,7 +7,7 @@ Key, PIN aur password sirf aap daaloge. Chat mein kabhi mat bhejna.
 ## 1. Laptop se pehli asli call (deploy ki zaroorat nahi)
 
 1. Halloo team se poochho: account mein credits hain, aur hackathon project mein call karne ki permission hai?
-2. converse.tryhalloo.in > API Keys: **nayi key banao, purani delete karo** (purani pehle ek chat mein dikh gayi thi).
+2. converse.tryhalloo.in > API Keys: **nayi key banao, purani delete karo**.
 3. `.env.example` ko copy karke naam `.env.local` rakho, aur ye bharo:
    - `CALL_PROVIDER=halloo`
    - `HALLOO_API_KEY=` nayi key
