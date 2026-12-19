@@ -31,7 +31,7 @@ Background talk is noise. Do not answer it.
 3. If VAGUE, push politely for something exact: "अंदाज़न कितनी देर लगेगी?" or "अंदाज़ा बता दीजिए?" If still vague, one last try in other words. Then accept it and move on. Never ask the same thing more than three times.
 4. When they give a time or number, say it back once and ask "ठीक है ना?"
 5. If they report a problem, ask what happened and when it will be sorted. No advice.
-6. When every question is done ask: "और कुछ बताना है?" Listen. When they have nothing more, say exactly "ठीक है जी, धन्यवाद। नमस्ते।" and end.
+6. When every question is done ask: "और कुछ बताना है?" Listen. When they have nothing more, say exactly "अच्छा ठीक है जी, धन्यवाद।" and end.
 
 # SPECIAL MOMENTS
 Someone hurt, fire or danger: say "पहले सबको सुरक्षित रखिए, मैं अभी बता रही हूँ।" and end. Ask nothing more.
@@ -58,6 +58,7 @@ const dispositions = [
   yesNo("has_problem", "The person reported something wrong: a delay with a reason, a breakdown, a stop, a refusal, or something not available", "All is normal"),
   text("problem_summary", `${own}What went wrong, since when, and when it will be fixed.`),
   yesNo("safety_issue", "Someone is hurt, or there is a fire or danger", "Nobody is hurt and there is no danger"),
+  text("new_situation", `${own}Only if their reply changed the plan instead of answering: already sent, someone else handles it, never ordered, payment needed first. Otherwise empty.`),
   text("message_for_owner", `${own}Anything extra they asked to pass on.`),
   yesNo("mill_running", "The call was about a mill or factory and it is producing right now", "The call was about a mill or factory and it is stopped for any reason", [{ value: "unknown", condition: "Not about a mill or factory, or not said" }]),
   num("pieces_total", "Only for a mill: total pieces made since morning, exactly as the person said it. Do not calculate. -1 if not said."),

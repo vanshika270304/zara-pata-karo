@@ -10,6 +10,8 @@ delete process.env.VERCEL;
 
 const { dueSlot, nextSlot } = await import("../lib/time.ts");
 const { waitMinutes, isVague, openingLine, soundsDangerous, spokenName, toHindi } = await import("../lib/hindi.ts");
+const { showQuestion, speakable, toHinglish } = await import("../lib/hinglish.ts");
+const { IDEAS } = await import("../lib/presets.ts");
 const { cleanPhone, readPerson } = await import("../lib/validate.ts");
 const { buildResult } = await import("../lib/result.ts");
 const { readHallooRun } = await import("../lib/providers/halloo.ts");
@@ -111,11 +113,43 @@ describe("result", () => {
     assert.equal(r.severity, "unclear");
     assert.match(r.headline, /Saaf jawab nahi mila/);
   });
+  test("a reply that changes the plan is shown as said", () => {
+    const r = buildResult({ ...person(), questions: ["माल कब आएगा?"] }, ended({ clear: false, answers: [""], situation: "maal kal hi bhej diya tha" }), null);
+    assert.deepEqual([r.headline, r.severity], ["Maal kal hi bhej diya tha", "unclear"]);
+    const raju = buildResult({ ...person(), questions: ["माल कब आएगा?"] }, ended({ clear: false, answers: [""], summary: "time nahi pata kyunki Raju bahar gaya hai" }), null);
+    assert.equal(raju.headline, "Time nahi pata kyunki Raju bahar gaya hai");
+  });
   test("injury in their own words wins even when the AI missed it", () => {
     const r = buildResult(person(), ended({ clear: true, answers: ["5 baje"] }, { transcript: [{ who: "them", text: "एक लड़के का हाथ जल गया" }] }), null);
     assert.equal(r.severity, "emergency");
   });
   const mill = person({ kind: "mill", questions: ["मिल?", "कितने?"] });
+  test("a plain yes settles a yes-or-when question, and a busy person's words are kept", () => {
+    const q = "काम हो गया क्या? नहीं तो कब तक होगा?";
+    for (const a of ["Haan ho gaya", "हाँ", "हो गया", "Kar diya"]) assert.equal(isVague(q, a), false, a);
+    for (const a of ["Ho jayega", "Haan ho jayega", "Neend aa rahi hai", "Dekhte hain"]) assert.equal(isVague(q, a), true, a);
+    assert.equal(isVague("माल कब आएगा?", "Haan"), true);
+    const busy = { ...ended({ clear: false }), result: "busy_person" as const, transcript: [{ who: "them" as const, text: "मीटिंग में हूँ" }] };
+    assert.deepEqual(buildResult({ ...person(), questions: [q] }, busy, null).notes, ['Unhone kaha: "मीटिंग में हूँ"']);
+  });
+  test("everything on screen is in English letters", () => {
+    const want: [string, string][] = [
+      ["आज माल कितने बजे तक आएगा?", "Aaj maal kitne baje tak aayega?"], ["आप कितने बजे तक आएँगे?", "Aap kitne baje tak aayenge?"],
+      ["मिल ठीक चल रही है ना?", "Mill theek chal rahi hai na?"], ["आज की सेल कितनी हुई?", "Aaj ki sale kitni hui?"], ["दवाई ले ली क्या?", "Dawai le li kya?"], ["सुबह से अब तक टोटल कितने पीस बने?", "Subah se ab tak total kitne piece bane?"],
+      ["काम हो गया क्या? नहीं तो कब तक होगा?", "Kaam ho gaya kya? Nahi to kab tak hoga?"], ["नमस्ते प्रकाश जी, ये वंशिका की तरफ़ से AI असिस्टेंट का कॉल है।", "Namaste Prakash ji, ye Vanshika ki taraf se AI assistant ka call hai."],
+      ["बिजली मशीन कमरा", "Bijli mashin kamra"], ["२ घंटे।", "2 ghante."], ["Maal 2 ghante mein", "Maal 2 ghante mein"], ["abc देखो", "Abc dekho"],
+    ];
+    for (const [hi, en] of want) assert.equal(toHinglish(hi), en);
+    assert.equal(speakable("Aur kaise ho?"), "और कैसे हो?");
+    assert.equal(speakable("Khana khaya kya?"), "खाना खाया क्या?");
+    assert.equal(speakable("Aaj maal kitne baje tak aayega?"), "आज माल कितने बजे तक आएगा?");
+    assert.equal(speakable("Invoice GST number kya hai?"), "Invoice GST number kya hai?");
+    assert.equal(speakable("काम हो गया क्या? नहीं तो कब तक होगा?"), "काम हो गया क्या?");
+    assert.equal(showQuestion("Kaam ho gaya kya? Nahi to kab tak hoga?"), "Kaam ho gaya kya?");
+    assert.equal(IDEAS.length, 10);
+    for (const x of IDEAS) for (const q of x.questions) assert.equal((q.match(/\?/g) ?? []).length, 1, q);
+    for (const x of IDEAS) for (const q of x.questions) assert.doesNotMatch(toHinglish(q), /[\u0900-\u097F]/);
+  });
   test("a wait becomes a clock time, and anything unsure stays as said", () => {
     const yes: [string, number][] = [["लगभग दो घंटे", 120], ["Lagbhag 2 ghante", 120], ["20 minute mein", 20], ["आधे घंटे में", 30], ["dedh ghanta", 90],
       ["ek ghanta 20 minute", 80], ["साढ़े तीन घंटे", 210], ["सवा घंटा", 75], ["paune do ghante", 105], ["२ घंटे।", 120], ["1.5 ghante", 90]];

@@ -21,11 +21,11 @@ function readLines(run: any): Line[] {
   return out;
 }
 
-/** Only for our own calls: a steady voice (the "conversation" ones laugh and act) and less random replies. */
-const models = () => ({
-  llm: { settings: { temperature: 0.2 } },
-  tts: { settings: { voice: process.env.HALLOO_VOICE?.trim() || "ritu_hi_customer_utility" } },
-});
+/** The voice and model are set on the Halloo agent itself. HALLOO_VOICE tries another voice without touching it. */
+const models = () => {
+  const voice = process.env.HALLOO_VOICE?.trim();
+  return voice ? { tts: { settings: { voice } } } : undefined;
+};
 
 /** Pure, so the odd cases can be tested without calling anyone. */
 export function readHallooRun(run: any, callId: string): Outcome {

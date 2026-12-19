@@ -39,6 +39,8 @@ export interface Extracted {
   answers?: string[];
   clear?: boolean;
   theirWords?: string;
+  /** The reply changed the plan instead of answering: "maal kal hi bhej diya tha". */
+  situation?: string;
   hasProblem?: boolean;
   problem?: string;
   safety?: boolean;

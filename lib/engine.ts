@@ -5,6 +5,7 @@ import { openingLine, spokenAsker, spokenName } from "./hindi.ts";
 import { callRules } from "./presets.ts";
 import { currentProvider, providerFor } from "./providers/index.ts";
 import { StartError } from "./providers/types.ts";
+import { speakable, toHinglish } from "./hinglish.ts";
 import { sendPush } from "./push.ts";
 import { buildResult, missedLine } from "./result.ts";
 import { dueSlot, istDayStart, nextSlot } from "./time.ts";
@@ -84,11 +85,11 @@ async function dial(call: Call, person: Person, scenario?: string) {
     const id = await currentProvider().start({
       callId: call.id, phone: person.phone, scenario,
       context: {
-        opening_line: openingLine(person.name, person.asker, person.questions[0]),
+        opening_line: openingLine(person.name, person.asker, speakable(person.questions[0])),
         person_name: person.name ? spokenName(person.name) : "the person who answers",
         person_role: person.role || "someone they know",
         owner_name: spokenAsker(person.asker) || "इनके जानने वाले",
-        questions: person.questions.map((q, i) => `${i + 1}. ${q}`).join("\n"),
+        questions: person.questions.map((q, i) => `${i + 1}. ${speakable(q)}`).join("\n"),
         special_rules: callRules(person.kind, last),
         kind: person.kind,
         last_total: last === null ? "" : String(last),
@@ -166,7 +167,7 @@ async function notify(call: Call, person: Person) {
   const who = person.name || mask(person.phone);
   await sendPush(person.owner, {
     title: sev === "emergency" ? `EMERGENCY: ${who}` : who,
-    body: call.result?.headline ?? missedLine(call), tag: call.id, url: `/#/p/${person.id}`,
+    body: call.result ? toHinglish(call.result.headline) : missedLine(call), tag: call.id, url: `/#/p/${person.id}`,
     urgent: sev === "emergency" || sev === "problem",
   }).catch(() => {});
 }

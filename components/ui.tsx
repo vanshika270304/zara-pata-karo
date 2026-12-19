@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Call, PersonView, Schedule, Severity } from "@/lib/types";
+import { toHinglish } from "@/lib/hinglish";
 import { missedLine } from "@/lib/result";
 import { hm, istDayStart } from "@/lib/time";
 
@@ -36,7 +37,11 @@ export function scheduleLine(s: Schedule) {
 
 export const severityOf = (c: Call | null): Severity | "missed" | "none" =>
   !c ? "none" : c.status === "done" && c.result ? c.result.severity : "missed";
-export const headlineOf = (c: Call) => c.result?.headline ?? missedLine(c);
+export const headlineOf = (c: Call) => (c.result ? toHinglish(c.result.headline) : missedLine(c));
+/** The headline without what the tag beside it already says. */
+export const shortOf = (c: Call) => headlineOf(c).replace(/^Saaf jawab nahi mila\. Bas itna bola: /, "").replace(/^Emergency: /, "").replace(/^([a-z])/, (x) => x.toUpperCase());
+const TAGS = { ok: "Jawab mila", unclear: "Dekh lo", problem: "Problem", emergency: "Emergency", missed: "Baat nahi hui", none: "" } as const;
+export const Tag = ({ c }: { c: Call }) => <span className={`tag ${severityOf(c)}`}>{TAGS[severityOf(c)]}</span>;
 export const isBad = (c: Call | null) => ["problem", "emergency"].includes(severityOf(c));
 export const stageText = (c: Call) => (c.stage === "talking" ? "Baat ho rahi hai" : c.stage === "writing" ? "Jawab aa raha hai" : "Phone lag raha hai");
 

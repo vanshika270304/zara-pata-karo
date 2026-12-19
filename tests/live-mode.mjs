@@ -85,7 +85,7 @@ try {
   assert.equal(sent.phone_number, "+919000000001");
   assert.match(sent.initial_context.opening_line, /प्रकाश जी.*भैया.*AI.*मिल ठीक/);
   assert.match(sent.initial_context.questions, /2\. कितने/);
-  assert.equal(sent.model_overrides.tts.settings.voice, "ritu_hi_customer_utility");
+  assert.equal(sent.model_overrides, undefined); // the agent's own voice and model are used
   ok("six quick taps place one call, with the right words");
 
   assert.ok((await person(id)).people[0].active);

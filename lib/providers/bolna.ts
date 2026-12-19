@@ -5,7 +5,7 @@ const API = "https://api.bolna.ai";
 const headers = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${process.env.BOLNA_API_KEY!.trim()}` });
 
 const FIELD =
-  /^(summary_line|answer_[1-4]|clear_answer|their_words|has_problem|problem_summary|safety_issue|message_for_owner|mill_running|pieces_total|pieces_this_hour|size_running|loading|outcome)$/;
+  /^(summary_line|answer_[1-4]|clear_answer|their_words|new_situation|has_problem|problem_summary|safety_issue|message_for_owner|mill_running|pieces_total|pieces_this_hour|size_running|loading|outcome)$/;
 
 /** Bolna nests extractions by group and can wrap each value, so look for our names wherever they are. */
 function flatten(v: any, out: Record<string, unknown> = {}): Record<string, unknown> {

@@ -66,15 +66,17 @@ svg { flex: none; }
 /* Jawab: one card a person, readable at a glance */
 .cards { display: grid; gap: 12px; }
 .card { background: var(--card); border-radius: var(--r); }
-.card a { display: grid; gap: 6px; padding: 16px 18px 18px; border-radius: inherit; }
-.card .top { display: flex; justify-content: space-between; gap: 12px; } .card .top b { font-weight: 500; color: var(--soft); } .card time { flex: none; }
-.card .big { font-size: 1.4375rem; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
-.card .sub { color: var(--soft); font-size: .9375rem; }
-.card .qa1 { display: grid; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 4px; } .card .qa1 span:first-child { color: var(--soft); font-size: .9375rem; } .card .qa1 span:last-child { font-weight: 500; }
-.card.unclear .big { font-size: 1.1875rem; font-weight: 500; }
-.card.problem { background: var(--red-tint); } .card.problem .big { color: var(--red); }
-.card.problem :is(.top b, time, .sub, .qa1 span:first-child) { color: #7a3a35; } .card.problem .qa1 { border-color: #efcfcb; }
-.card.emergency { background: var(--red); color: #fff; } .card.emergency :is(.top b, time, .sub, .qa1 span:first-child) { color: #fff; } .card.emergency .qa1 { border-color: rgb(255 255 255 / .3); }
+.card a { display: grid; gap: 4px; padding: 16px 18px; border-radius: inherit; }
+.card .top, .card .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card .top b { font-weight: 600; min-width: 0; }
+.card .big { font-size: 1.25rem; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin-top: 6px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.card .sub { color: var(--soft); font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .foot { margin-top: 8px; } .card .foot time { flex: none; } .card .foot small { text-align: right; }
+:is(.card, .answer):is(.problem, .emergency) :is(.big, .say) { color: var(--red); }
+.tag { flex: none; font-size: .8125rem; font-weight: 600; line-height: 1.2; padding: 5px 11px; border-radius: 99px; background: var(--tint); color: var(--green); }
+.tag:is(.unclear, .missed) { background: #f7eedb; color: #7a5200; }
+.tag.problem { background: var(--red-tint); color: var(--red); } .tag.emergency { background: var(--red); color: #fff; }
+.meta { display: flex; align-items: center; gap: 10px; }
 .card.sel { box-shadow: 0 0 0 2px var(--green); }
 
 /* Footer: answers, saved people, call log, add */
@@ -118,14 +120,11 @@ svg { flex: none; }
 @keyframes ring { from { transform: scale(1); opacity: .6; } to { transform: scale(1.75); opacity: 0; } }
 
 .answer { text-align: center; display: grid; gap: 8px; justify-items: center; padding: 26px 22px; background: var(--card); border-radius: 26px; color: var(--soft); }
-.say { font-size: clamp(1.5rem, 6.6vw, 2rem); line-height: 1.22; font-weight: 600; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
+.say { font-size: clamp(1.375rem, 6vw, 1.75rem); line-height: 1.22; font-weight: 600; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
 .say.quiet { font-size: 1.25rem; font-weight: 400; letter-spacing: 0; line-height: 1.5; }
-.answer.unclear .say, .answer.missed .say { font-size: 1.3125rem; font-weight: 500; }
-.answer.problem { background: var(--red-tint); color: #7a3a35; } .answer.problem :is(.say, time) { color: var(--red); }
-.answer.emergency { background: var(--red); color: #fff; } .answer.emergency :is(.say, time) { color: #fff; }
 
 .qa div { padding: 14px 18px; } .qa div + div, .past li + li, .count tr + tr td { border-top: 1px solid var(--line); }
-.qa dt { color: var(--soft); font-size: .9375rem; } .qa dd { font-weight: 500; }
+.qa dt { color: var(--soft); font-size: .9375rem; } .qa dd { font-weight: 500; } .qa .none { color: var(--soft); font-weight: 400; }
 .talk summary { padding: 16px 18px; cursor: pointer; font-weight: 500; list-style-position: inside; }
 .talk p { margin: 0 14px 8px; padding: 9px 14px; border-radius: 16px; width: fit-content; max-width: 84%; background: var(--bg); }
 .talk p.them { margin-left: auto; background: var(--tint); } .talk p:last-child { margin-bottom: 16px; }
@@ -151,6 +150,7 @@ input::placeholder { color: #76837e; }
 .add-q { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 18px; color: var(--green); font-weight: 500; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .chips.tight { margin: 0; }
 .chips button { min-height: 44px; padding: 8px 16px; border-radius: 99px; background: var(--card); font-weight: 500; line-height: 1.2; }
+.ideas { gap: 7px; } .ideas button { padding-inline: 13px; font-size: .9375rem; }
 .sched-body .chips button { background: var(--bg); }
 .chips button[aria-pressed="true"], .days button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .sched-body { padding: 16px 18px 18px; display: grid; gap: 16px; }

@@ -1,7 +1,8 @@
 "use client";
 import { istDayStart } from "@/lib/time";
 import type { Call, PersonView } from "@/lib/types";
-import { api, Avatar, clock, headlineOf, Icon, scheduleLine, severityOf, stageText, Timer, title, when } from "./ui";
+import { showQuestion, toHinglish } from "@/lib/hinglish";
+import { api, Avatar, clock, headlineOf, Icon, scheduleLine, severityOf, shortOf, stageText, Tag, Timer, title, when } from "./ui";
 
 export default function PersonPage({ p, calls, busy, demo, onCall, onBack, onEdit, onChanged, onError }: {
   p: PersonView; calls: Call[] | null; busy: boolean; demo: boolean; onCall: (p: PersonView) => void;
@@ -39,14 +40,14 @@ export default function PersonPage({ p, calls, busy, demo, onCall, onBack, onEdi
         <section className={`answer ${sev}`} aria-live="polite">
           {last ? (
             <>
-              <time>{when(last.finished_at!)}</time>
-              <p className="say">{headlineOf(last)}</p>
+              <p className="meta"><Tag c={last} /><time>{when(last.finished_at!)}</time></p>
+              <p className="say">{shortOf(last)}</p>
               {r?.delta != null && r.total != null && <p>Pichhle call se {r.delta} zyada</p>}
               {last.error && last.status !== "no_answer" && <p>{last.error}</p>}
               {p.retryAt && <p>{when(p.retryAt)} par ek baar aur try hoga</p>}
-              {r?.notes.map((n, i) => <p key={i}>{n}</p>)}
+              {r?.notes.map((n, i) => <p key={i}>{toHinglish(n)}</p>)}
             </>
-          ) : <p className="say quiet" lang="hi">{p.questions.join(" ")}</p>}
+          ) : <p className="say quiet">{p.questions.map(showQuestion).join(" ")}</p>}
         </section>
       )}
 
@@ -57,12 +58,12 @@ export default function PersonPage({ p, calls, busy, demo, onCall, onBack, onEdi
         </button>
       </div>
 
-      {!p.active && r && r.answers.length > 1 && (
-        <dl className="group qa">{r.answers.map((a, i) => <div key={i}><dt lang="hi">{a.q}</dt><dd>{a.a || "Nahi bataya"}</dd></div>)}</dl>
+      {!p.active && r && r.answers.length > 0 && (
+        <dl className="group qa">{r.answers.map((a, i) => <div key={i}><dt>{showQuestion(a.q)}</dt><dd className={a.a ? "" : "none"}>{toHinglish(a.a) || "Nahi bataya"}</dd></div>)}</dl>
       )}
       {!p.active && !!r?.transcript.length && (
         <details className="group talk"><summary>Poori baat-cheet</summary>
-          {r.transcript.map((l, i) => <p key={i} className={l.who} lang="hi">{l.text}</p>)}
+          {r.transcript.map((l, i) => <p key={i} className={l.who}>{toHinglish(l.text)}</p>)}
         </details>
       )}
 

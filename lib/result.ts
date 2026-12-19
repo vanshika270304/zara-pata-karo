@@ -44,6 +44,13 @@ export function buildResult(person: Person, o: Ended, lastTotal: number | null, 
     }
   }
   if (x.clear && !vague) return { ...base, severity: "ok", headline: cap(said(x.summary) || main.a) };
+  // "Maal kal hi bhej diya" answers no "kab?", yet it is exactly what the owner needs to see.
+  const told = said(x.situation) || (main && !isVague(main.q, said(x.summary)) ? said(x.summary) : "");
+  if (told) return { ...base, severity: "unclear", headline: cap(told) };
+  if (o.result === "busy_person") {
+    const last = o.transcript.filter((l) => l.who === "them" && l.text.trim()).pop();
+    if (last) notes.push(`Unhone kaha: "${last.text.trim()}"`);
+  }
   if (o.result === "busy_person") return { ...base, severity: "unclear", headline: "Abhi busy hain. Baad mein baat karenge." };
   const heard = words || main?.a;
   return {

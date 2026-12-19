@@ -1,7 +1,8 @@
 "use client";
 import { istDayStart } from "@/lib/time";
 import type { Call, PersonView } from "@/lib/types";
-import { Avatar, clock, dayName, headlineOf, RoundCall, scheduleLine, severityOf, stageText, Timer, title, when } from "./ui";
+import { showQuestion } from "@/lib/hinglish";
+import { Avatar, clock, dayName, headlineOf, RoundCall, scheduleLine, severityOf, shortOf, stageText, Tag, Timer, title, when } from "./ui";
 
 interface Props { people: PersonView[]; recent: Call[]; selected?: string; calling: string | null; onCall: (p: PersonView) => void }
 
@@ -29,16 +30,14 @@ export function Answers({ people, recent, selected }: Props) {
   const card = ({ p, c }: { p: PersonView; c: Call }) => {
     const r = c.result!;
     const missed = p.last && p.last.id !== c.id && !p.last.result && p.last.finished_at! > c.finished_at! ? p.last : null;
+    const extra = missed ? `${when(missed.finished_at!)}: ${headlineOf(missed)}` : r.delta != null && r.total != null ? `Pichhli call se +${r.delta}` : r.answers.length > 1 ? `${r.answers.length} sawaal` : "";
     return (
       <li key={p.id} className={`card ${severityOf(c)} ${selected === p.id ? "sel" : ""}`}>
         <a href={`#/p/${p.id}`}>
-          <span className="top"><b>{title(p)}</b><time>{when(c.finished_at!)}</time></span>
-          <span className="big">{r.headline}</span>
-          {r.delta != null && r.total != null && <span className="sub">Pichhle call se {r.delta} zyada</span>}
-          {r.answers.length > 1
-            ? r.answers.map((a, i) => <span className="qa1" key={i}><span lang="hi">{a.q}</span><span>{a.a || "Nahi bataya"}</span></span>)
-            : <span className="sub" lang="hi">{r.answers[0]?.q}</span>}
-          {missed && <span className="sub">{when(missed.finished_at!)}: {headlineOf(missed)}</span>}
+          <span className="top"><b>{title(p)}</b><Tag c={c} /></span>
+          <span className="big">{shortOf(c)}</span>
+          <span className="sub">{showQuestion(r.answers[0]?.q ?? "")}</span>
+          <span className="foot"><time>{when(c.finished_at!)}</time>{extra && <small>{extra}</small>}</span>
         </a>
       </li>
     );
@@ -66,7 +65,7 @@ export function Saved({ people, selected, calling, onCall }: Props) {
         <Avatar name={p.name} />
         <span className="mid">
           <b>{title(p)}</b>
-          {p.active ? <span className="ans on">{stageText(p.active)} <Timer call={p.active} /></span> : <span className="ans quiet" lang="hi">{p.questions[0]}</span>}
+          {p.active ? <span className="ans on">{stageText(p.active)} <Timer call={p.active} /></span> : <span className="ans quiet">{showQuestion(p.questions[0])}</span>}
           {auto.includes(p) && <small className="plan">{scheduleLine(p.schedule)}</small>}
           {auto.includes(p) && <small>{p.nextAt ? `Agli call ${when(p.nextAt)}` : "Abhi band hai"}</small>}
           {p.retryAt && <small>{when(p.retryAt)} par phir try</small>}

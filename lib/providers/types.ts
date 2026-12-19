@@ -46,6 +46,7 @@ export function readFields(f: Record<string, unknown>) {
     answers: [1, 2, 3, 4].map((i) => str(f[`answer_${i}`])),
     clear: bool(f.clear_answer) ?? false,
     theirWords: str(f.their_words),
+    situation: str(f.new_situation),
     hasProblem: bool(f.has_problem) ?? false,
     problem: str(f.problem_summary),
     safety: bool(f.safety_issue) ?? false,

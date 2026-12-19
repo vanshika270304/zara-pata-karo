@@ -1,12 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { openingLine } from "@/lib/hindi";
+import { showQuestion, speakable, toHinglish } from "@/lib/hinglish";
 import { IDEAS } from "@/lib/presets";
 import type { PersonView, Schedule } from "@/lib/types";
 import { cleanPhone } from "@/lib/validate";
 import { api, DAYS, Icon, MicButton, scheduleLine, when } from "./ui";
 
 const ASKER = "zpk-asker";
+// Questions are shown in Hinglish. The Hindi behind a ready or spoken one is kept, because the voice reads it better.
+const HINDI = new Map<string, string>();
+const show = (q: string) => { const h = showQuestion(q); if (h !== q) HINDI.set(h, q); return h; };
+const behind = (q: string) => HINDI.get(q) ?? q;
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // shown Monday first
 const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -25,7 +30,7 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
   const [numbers, setNumbers] = useState<string[]>([]);
   const [asker, setAsker] = useState(person?.asker ?? "");
   const [askAsker, setAskAsker] = useState(!!person);
-  const [questions, setQuestions] = useState<string[]>(person?.questions ?? [...IDEAS[0].questions]);
+  const [questions, setQuestions] = useState<string[]>(() => (person?.questions ?? [...IDEAS[0].questions]).map(show));
   const [schedule, setSchedule] = useState<Schedule>(person?.schedule ?? { type: "tap" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,6 +46,11 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
   }, [person]);
 
   const setQ = (i: number, v: string) => setQuestions((q) => q.map((x, j) => (j === i ? v : x)));
+  const timed = useRef(false); // once they choose a timing themselves, a ready question never changes it
+  function pickIdea(x: (typeof IDEAS)[number]) {
+    setQuestions(x.questions.map(show));
+    if (!timed.current) setSchedule(x.schedule ?? { type: "tap" });
+  }
   const empty = questions.every((q) => !q.trim());
 
   async function pickContact() {
@@ -62,7 +72,7 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
     if ((!person || phone.trim()) && !cleanPhone(phone)) return setError("Sahi Indian mobile number daalo (10 digit)");
     setSaving(true); setError("");
     try {
-      const r = await api(person ? `/api/people/${person.id}` : "/api/people", person ? "PUT" : "POST", { name, phone, role: person?.role ?? "", asker, questions, schedule });
+      const r = await api(person ? `/api/people/${person.id}` : "/api/people", person ? "PUT" : "POST", { name, phone, role: person?.role ?? "", asker, questions: questions.map(behind), schedule });
       if (asker.trim()) localStorage.setItem(ASKER, asker.trim());
       onDone(r.id, callAfter.current);
     } catch (err) {
@@ -111,16 +121,16 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
       <section>
         <h2>Kya poochna hai?</h2>
         {!person && (
-          <div className="chips tight">
-            {IDEAS.map((x) => <button type="button" key={x.label} aria-pressed={questions[0] === x.questions[0]} onClick={() => setQuestions([...x.questions])}>{x.label}</button>)}
-            <button type="button" aria-pressed={!IDEAS.some((x) => x.questions[0] === questions[0])} onClick={() => { setQuestions([""]); ownRef.current?.focus(); }}>Apna sawaal</button>
+          <div className="chips tight ideas">
+            {IDEAS.map((x) => <button type="button" key={x.label} aria-pressed={questions[0] === show(x.questions[0])} onClick={() => pickIdea(x)}>{x.label}</button>)}
+            <button type="button" aria-pressed={!IDEAS.some((x) => show(x.questions[0]) === questions[0])} onClick={() => { setQuestions([""]); ownRef.current?.focus(); }}>Apna sawaal</button>
           </div>
         )}
           <div className={`group ${person ? "" : "gap"}`}>
             {questions.map((q, i) => (
               <div className="q" key={i}>
                 <input value={q} onChange={(e) => setQ(i, e.target.value)} placeholder="Sawaal likho ya bolo" maxLength={160} aria-label={`Sawaal ${i + 1}`} required={i === 0} ref={i === 0 ? ownRef : undefined} />
-                <MicButton label="Sawaal bolo" onText={(t) => setQ(i, t)} />
+                <MicButton label="Sawaal bolo" onText={(t) => setQ(i, show(t))} />
                 {questions.length > 1 && <button type="button" className="ghost" aria-label={`Sawaal ${i + 1} hatao`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><Icon n="x" /></button>}
               </div>
             ))}
@@ -131,7 +141,7 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
       <section>
         <h2>Call kab jaaye?</h2>
         <div className="chips tight">{kinds.map(([t, label, make]) => (
-          <button type="button" key={t} aria-pressed={schedule.type === t} onClick={() => schedule.type !== t && setSchedule(make())}>{label}</button>
+          <button type="button" key={t} aria-pressed={schedule.type === t} onClick={() => { timed.current = true; if (schedule.type !== t) setSchedule(make()); }}>{label}</button>
         ))}</div>
         {schedule.type !== "tap" && (
           <div className="group gap">
@@ -164,7 +174,7 @@ export default function PersonForm({ person, first, onDone, onCancel }: {
       </section>
 
 
-      {!empty && <p className="hint">AI bolegi: <span lang="hi">{openingLine(name, asker, questions.find((q) => q.trim()) ?? "")}</span></p>}
+      {!empty && <p className="hint">AI bolegi: {toHinglish(openingLine(name, asker, speakable(behind(questions.find((q) => q.trim()) ?? ""))))}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="sticky">
         {person ? (

@@ -1,7 +1,7 @@
 // The voice mispronounces Hindi written in English letters, so whatever it speaks word for word
 // (names, the first question) is turned into Devanagari here.
 
-const NAMES: Record<string, string> = {
+export const NAMES: Record<string, string> = {
   prakash: "प्रकाश", vanshika: "वंशिका", bhaiya: "भैया", bhaiyya: "भैया", didi: "दीदी", papa: "पापा", mummy: "मम्मी",
   ramesh: "रमेश", suresh: "सुरेश", rajesh: "राजेश", mahesh: "महेश", mukesh: "मुकेश", dinesh: "दिनेश", ganesh: "गणेश",
   rakesh: "राकेश", naresh: "नरेश", raju: "राजू", sonu: "सोनू", monu: "मोनू", pappu: "पप्पू", chotu: "छोटू", ravi: "रवि",
@@ -84,6 +84,10 @@ const DEFINITE =
   /\d|\b(ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|bees|tees|chalis|pachas|sau|aadh[ae]|dedh|dhai|sawa|paune|sadhe|kal|parso|subah|shaam|dopahar|raat|aaj (shaam|raat|dopahar))\b|एक|दो |तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|सौ|आध[ाे]|डेढ़|ढाई|सवा|पौने|साढ़े|कल|परसों|सुबह|शाम|दोपहर|रात/i;
 const ASKS_AMOUNT = /\b(kab|kitn[aei]|kitne|when|how (many|much|long))\b|कब|कितन/i;
 
+/** "Kaam ho gaya kya? Nahi to kab tak?" can be settled by a plain "haan, ho gaya". */
+const ASKS_YES = /क्या\s*\?|ना\s*\?|\b(kya|na)\s*\?|हो गय[ाी]|\bho gay[ai]\b/i;
+const DONE = /^(haan|han|ji|हाँ|हां|जी)(?=[\s,।.]|$)|ho ga(y|i)|हो ग[यई]|ho chuk|हो चुक|kar di|कर दि|aa gay|आ गय|khatam|ख़?त्म|complete|^done/i;
+
 /**
  * "Ho jayega" is not an answer to "kab?". True when the question wants a time or a number
  * and the reply has neither.
@@ -93,7 +97,9 @@ export function isVague(question: string, answer: string): boolean {
   if (!a) return true;
   if (!ASKS_AMOUNT.test(question)) return false;
   if (DEFINITE.test(a)) return false;
-  return VAGUE.some((r) => r.test(a)) || a.split(/\s+/).length <= 3;
+  if (VAGUE.some((r) => r.test(a))) return true;
+  if (ASKS_YES.test(question) && DONE.test(a)) return false;
+  return a.split(/\s+/).length <= 3;
 }
 
 const NUM: Record<string, number> = {
