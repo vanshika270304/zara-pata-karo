@@ -35,7 +35,7 @@ const boot = (port, env) => spawn(process.execPath, ["node_modules/next/dist/bin
     HALLOO_API_KEY: KEY, HALLOO_TRIGGER_PATH: "zara-pata-karo", HALLOO_WORKFLOW_ID: "147", APP_PIN: PIN, CRON_SECRET: CRON, RETRY_SECONDS: "1", OPEN_ACCESS: "", ...env,
   },
 });
-const apps = [boot(PORT, {}), boot(PORT + 2, { OPEN_ACCESS: "1", GUEST_HOURS: "0-24", PGLITE_DIR: "memory://guests" })];
+const apps = [boot(PORT, {}), boot(PORT + 2, { OPEN_ACCESS: "1", PGLITE_DIR: "memory://guests" })];
 let log = "";
 for (const a of apps) { a.stdout.on("data", (d) => (log += d)); a.stderr.on("data", (d) => (log += d)); }
 

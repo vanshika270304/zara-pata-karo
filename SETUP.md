@@ -35,7 +35,7 @@ Ye naya PIN poochega (type karte waqt dikhega nahi), phir poochega ki link wale 
 `npm run go-live` mein "y" bolo (`OPEN_ACCESS=1`). Phir link kholne wala koi bhi 10 second mein call kar sakta hai. Call **aapke** Halloo credits se jayegi.
 
 - Har phone ki apni private list. Ek phone doosre ke log ya jawab nahi dekh sakta.
-- Ek phone se din mein 5 call, ek number par sab guests milakar 3, sab guests ki total 25. Subah 8 se raat 9 tak.
+- Ek phone se din mein 5 call, ek number par sab guests milakar 3, sab guests ki total 25. Time ki koi limit nahi.
 - Guest ki har ghante wali call bhi inhi 5 mein gini jayegi.
 - Aap apni list ke liye `APNA-LINK/#/pin` par PIN daalo. Aapki calls par guest limit nahi lagti, sirf `MAX_CALLS_PER_DAY`.
 - Guest browser ka data saaf kare to uski list chali jayegi, kyunki login nahi hai.

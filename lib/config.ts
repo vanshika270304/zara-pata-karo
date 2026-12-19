@@ -36,10 +36,6 @@ export const ALL_GUEST_CALLS_PER_DAY = () => num(process.env.ALL_GUEST_CALLS_PER
 /** One number, counted across every guest, so nobody can be pestered from several phones. */
 export const GUEST_CALLS_PER_NUMBER = 3;
 export const GUEST_PEOPLE = 20;
-export function guestHours(): [number, number] {
-  const m = /^(\d{1,2})-(\d{1,2})$/.exec((process.env.GUEST_HOURS || "").trim());
-  return m ? [Number(m[1]), Number(m[2])] : [8, 21];
-}
 /** A scheduled call older than this is skipped, not placed late. */
 export const SLOT_GRACE_MS = 10 * 60_000;
 /** No result after this long: say so honestly. */

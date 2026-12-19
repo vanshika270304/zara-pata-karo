@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ALL_GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_NUMBER, OWNER, guestHours, FINALIZE_WAIT_MS, LOST_AFTER_MS, MAX_CALLS_PER_DAY, RETRY_MS, SLOT_GRACE_MS, missingSetup, providerName } from "./config.ts";
+import { ALL_GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_NUMBER, OWNER, FINALIZE_WAIT_MS, LOST_AFTER_MS, MAX_CALLS_PER_DAY, RETRY_MS, SLOT_GRACE_MS, missingSetup, providerName } from "./config.ts";
 import { getDb, json } from "./db.ts";
 import { openingLine, spokenAsker, spokenName } from "./hindi.ts";
 import { callRules } from "./presets.ts";
@@ -58,9 +58,6 @@ export async function limitReason(person: Pick<Person, "owner" | "phone">, count
      from dials where at>=$1`, [istDayStart(now), OWNER, person.owner, numberKey(person.phone)]);
   if (n.total - counted >= MAX_CALLS_PER_DAY()) return `Aaj ki limit (${MAX_CALLS_PER_DAY()} call) poori ho gayi`;
   if (person.owner === OWNER) return null;
-  const [from, to] = guestHours();
-  const hour = (now - istDayStart(now)) / 3_600_000;
-  if (hour < from || hour >= to) return `Call subah ${from} se raat ${to > 12 ? to - 12 : to} baje tak hi ja sakti hai`;
   if (n.mine - counted >= GUEST_CALLS_PER_DAY()) return `Aaj ki ${GUEST_CALLS_PER_DAY()} free call ho gayi. Kal phir karo.`;
   if (n.num - counted >= GUEST_CALLS_PER_NUMBER) return "Is number par aaj kaafi call ho chuki hain. Kal phir karo.";
   if (n.guests - counted >= ALL_GUEST_CALLS_PER_DAY()) return "Aaj ki saari free call khatam ho gayi. Kal phir karo.";
