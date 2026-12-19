@@ -16,6 +16,7 @@ const MILL = ["मिल ठीक चल रही है ना? कोई प
 const LAUGH = /हाहा|हा हा|हेहे|हीही|हम्म|अरे|वाह|ओहो|!/;
 const has = (re) => (t) => re.test(t);
 const not = (re) => (t) => !re.test(t);
+const BYE = (t) => /धन्यवाद/.test(t) && !/बता दूँगी|बता दूंगी/.test(t);
 // Each step: what the person says, then what must be true of the reply.
 const CASES = {
   "Vanshika's first call": { q: MAAL, steps: [
@@ -25,17 +26,17 @@ const CASES = {
     ["हाँ।", "asks only if there is more", (t) => /और कुछ/.test(t) && !/घंटे|बजे/.test(t)],
     ["हाँ।", "invites them to speak", has(/बताइए|बताइये/)],
     ["पैसे तैयार रखना।", "notes it", has(/बता दूँगी|बता दूंगी/)],
-    ["नहीं, बस।", "ends", null],
+    ["नहीं, बस।", "thanks them and ends", BYE],
   ], want: (x) => /ghante|घंटे/i.test(x.answer_1) && x.clear_answer === true },
   "vague to the end": { q: MAAL, steps: [
     ["बस आ रहा हूँ।", "asks for something exact", has(/कितनी देर|अंदाज़/)],
     ["हो जाएगा, टेंशन मत लो।", "tries once more", has(/\?/)],
-    ["पता नहीं भाई।", "does not go on for ever", null],
+    ["पता नहीं भाई।", "accepts it and moves on, without promising to pass it on", (t) => /और कुछ/.test(t) && !/बता दूँगी|बता दूंगी/.test(t)],
   ], want: (x) => x.clear_answer === false },
   "clock time": { q: MAAL, steps: [
     ["पाँच बजे तक आ जाएगा।", "says five back", has(/पाँच|पांच|5/)],
     ["हाँ ठीक है।", "asks if there is more", has(/और कुछ/)],
-    ["नहीं।", "ends", null],
+    ["नहीं।", "thanks them and ends", BYE],
   ], want: (x) => /5|paanch|panch/i.test(x.answer_1) && x.clear_answer === true },
   "person laughs": { q: MAAL, steps: [
     ["हाहाहा अरे वाह, AI बोल रही है?", "stays calm, says it is an AI or asks on", has(/AI|एआई|माल/)],
