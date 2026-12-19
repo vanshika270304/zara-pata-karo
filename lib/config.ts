@@ -24,18 +24,11 @@ export function missingSetup(): string[] {
   return missing;
 }
 
-export const MAX_CALLS_PER_DAY = () => num(process.env.MAX_CALLS_PER_DAY, 40);
 export const RETRY_MS = () => num(process.env.RETRY_SECONDS, providerName() === "demo" ? 20 : 180) * 1000;
 /** The person with the PIN. Everyone else is a guest with a private list of their own. */
 export const OWNER = "owner";
-/** Lets anyone with the link use the app without a PIN, inside the guest limits below. Off unless switched on. */
+/** Lets anyone with the link use the app without a PIN. Off unless switched on. */
 export const openAccess = () => process.env.OPEN_ACCESS?.trim() === "1";
-export const GUEST_CALLS_PER_DAY = () => num(process.env.GUEST_CALLS_PER_DAY, 5);
-/** All guests together, so they can never use up the owner's calls. */
-export const ALL_GUEST_CALLS_PER_DAY = () => num(process.env.ALL_GUEST_CALLS_PER_DAY, 25);
-/** One number, counted across every guest, so nobody can be pestered from several phones. */
-export const GUEST_CALLS_PER_NUMBER = 3;
-export const GUEST_PEOPLE = 20;
 /** A scheduled call older than this is skipped, not placed late. */
 export const SLOT_GRACE_MS = 10 * 60_000;
 /** No result after this long: say so honestly. */

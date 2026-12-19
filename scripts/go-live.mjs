@@ -49,14 +49,14 @@ try {
     else if ((await ask("Type it once more: ", true)) !== a) console.log("They did not match. Start again.");
     else pin = a;
   }
-  const open = /^y/i.test(await ask("Can anyone with the link call without a PIN? Limit: 5 calls a day each, 25 a day for everyone (y/n): "));
+  const open = /^y/i.test(await ask("Can anyone with the link call without a PIN? Calls are not limited (y/n): "));
   rl.close();
 
   const timer = randomBytes(24).toString("hex");
   const secret = { HALLOO_API_KEY: env.HALLOO_API_KEY.trim(), APP_PIN: pin, CRON_SECRET: timer };
   const plain = {
     HALLOO_TRIGGER_PATH: env.HALLOO_TRIGGER_PATH.trim(), HALLOO_WORKFLOW_ID: env.HALLOO_WORKFLOW_ID.trim(),
-    MAX_CALLS_PER_DAY: env.MAX_CALLS_PER_DAY?.trim() || "40", RETRY_SECONDS: env.RETRY_SECONDS?.trim() || "180",
+    RETRY_SECONDS: env.RETRY_SECONDS?.trim() || "180",
     OPEN_ACCESS: open ? "1" : "0", CALL_PROVIDER: "halloo", // last, so real calls switch on only when the rest is there
   };
   console.log("\n1 of 3  Saving the settings in Vercel");

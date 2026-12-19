@@ -274,12 +274,6 @@ describe("engine, against a real database in memory", () => {
     await assert.rejects(callNow("tap"), /Setup baaki hai/);
     process.env.CALL_PROVIDER = "demo";
   });
-
-  test("the daily limit holds", async () => {
-    process.env.MAX_CALLS_PER_DAY = "1";
-    await assert.rejects(callNow("tap"), /limit/);
-    delete process.env.MAX_CALLS_PER_DAY;
-  });
 });
 
 after(() => setTimeout(() => process.exit(), 50).unref());

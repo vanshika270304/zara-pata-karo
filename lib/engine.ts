@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { ALL_GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_DAY, GUEST_CALLS_PER_NUMBER, OWNER, FINALIZE_WAIT_MS, LOST_AFTER_MS, MAX_CALLS_PER_DAY, RETRY_MS, SLOT_GRACE_MS, missingSetup, providerName } from "./config.ts";
+import { randomUUID } from "node:crypto";
+import { OWNER, FINALIZE_WAIT_MS, LOST_AFTER_MS, RETRY_MS, SLOT_GRACE_MS, missingSetup, providerName } from "./config.ts";
 import { getDb, json } from "./db.ts";
 import { openingLine, spokenAsker, spokenName } from "./hindi.ts";
 import { callRules } from "./presets.ts";
@@ -39,30 +39,10 @@ async function lastTotal(personId: string, now: number): Promise<number | null> 
   return r[0] ? Number(r[0].t) : null;
 }
 
-export async function callsToday(now = Date.now()): Promise<number> {
-  const r = await (await getDb()).q<{ n: number }>("select count(*)::int as n from dials where at>=$1", [istDayStart(now)]);
-  return Number(r[0].n);
-}
-
 const setupError = () => {
   const m = missingSetup();
   return m.length ? `Setup baaki hai: ${m.join(", ")}` : null;
 };
-const numberKey = (phone: string) => createHash("sha256").update(`dial:${phone}`).digest("hex");
-
-/** Why this call may not go out today, or null. "counted" is 1 when the call itself is already in the log. */
-export async function limitReason(person: Pick<Person, "owner" | "phone">, counted: 0 | 1, now = Date.now()): Promise<string | null> {
-  const [n] = await (await getDb()).q<Record<"total" | "guests" | "mine" | "num", number>>(
-    `select count(*)::int as total, (count(*) filter (where owner<>$2))::int as guests,
-       (count(*) filter (where owner=$3))::int as mine, (count(*) filter (where owner<>$2 and number_key=$4))::int as num
-     from dials where at>=$1`, [istDayStart(now), OWNER, person.owner, numberKey(person.phone)]);
-  if (n.total - counted >= MAX_CALLS_PER_DAY()) return `Aaj ki limit (${MAX_CALLS_PER_DAY()} call) poori ho gayi`;
-  if (person.owner === OWNER) return null;
-  if (n.mine - counted >= GUEST_CALLS_PER_DAY()) return `Aaj ki ${GUEST_CALLS_PER_DAY()} free call ho gayi. Kal phir karo.`;
-  if (n.num - counted >= GUEST_CALLS_PER_NUMBER) return "Is number par aaj kaafi call ho chuki hain. Kal phir karo.";
-  if (n.guests - counted >= ALL_GUEST_CALLS_PER_DAY()) return "Aaj ki saari free call khatam ho gayi. Kal phir karo.";
-  return null;
-}
 
 async function dial(call: Call, person: Person, scenario?: string) {
   const db = await getDb();
@@ -70,13 +50,6 @@ async function dial(call: Call, person: Person, scenario?: string) {
     db.q("update calls set status=$2, error=$3, finished_at=$4 where id=$1 and status='starting'", [call.id, status, msg, Date.now()]);
   const missing = setupError();
   if (missing) return void (await fail(missing));
-  // Logged first, then checked, so calls started at the same moment can never slip past a limit together.
-  await db.q("insert into dials (call_id,owner,number_key,at) values ($1,$2,$3,$4) on conflict do nothing", [call.id, person.owner, numberKey(person.phone), Date.now()]);
-  const limit = await limitReason(person, 1);
-  if (limit) {
-    await db.q("delete from dials where call_id=$1", [call.id]);
-    return void (await fail(limit));
-  }
   try {
     const last = person.kind === "mill" ? await lastTotal(person.id, Date.now()) : null;
     const id = await currentProvider().start({
@@ -130,8 +103,6 @@ export async function callNow(personId: string, scenario?: string, owner = OWNER
   if (!person) throw new UserError("Ye banda nahi mila");
   const missing = setupError();
   if (missing) throw new UserError(missing);
-  const limit = await limitReason(person, 0);
-  if (limit) throw new UserError(limit);
   const call = await claim(person, "tap", null);
   if (!call) throw new UserError("Inhe abhi call chal hi rahi hai");
   await dial(call, person, scenario);

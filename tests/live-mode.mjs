@@ -164,19 +164,15 @@ try {
   assert.equal((await a("/state")).body.people.length, 1);
   ok("one phone cannot see, change, call or delete another's people");
 
-  let sentNow = started.length, stopped;
-  for (let i = 0; i < 8 && !stopped; i++) {
-    const { id: x } = (await a("/people", quick(`90000001${10 + i}`))).body;
-    const r = await a(`/people/${x}/call`);
-    if (r.status !== 200) stopped = r.body.error;
-    await a(`/people/${x}`, {}, "DELETE"); // deleting must not give calls back
+  const before = started.length;
+  for (let i = 0; i < 8; i++) {
+    const g = i % 2 ? a : phone(); // the same phone again and again, and new ones, all to one number
+    const { id: x } = (await g("/people", quick("9000000099"))).body;
+    assert.equal((await g(`/people/${x}/call`)).status, 200);
+    await g(`/people/${x}`, {}, "DELETE");
   }
-  assert.equal(started.length - sentNow, 4);
-  assert.match(stopped, /5 free call/);
-  sentNow = started.length;
-  for (let i = 0; i < 4; i++) { const g = phone(); const { id: x } = (await g("/people", quick("9000000099"))).body; await g(`/people/${x}/call`); }
-  assert.equal(started.length - sentNow, 3);
-  ok("five calls a day per phone, three a day to any one number");
+  assert.equal(started.length - before, 8);
+  ok("no limit on calls, per phone or per number");
   assert.ok(!log.includes(KEY) && !log.includes(PIN));
   console.log("\nAll live-mode checks passed");
 } catch (e) {
