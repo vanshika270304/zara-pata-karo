@@ -22,25 +22,17 @@ Jab tak laptop on hai aur app chal rahi hai, schedule wali calls bhi jayengi.
 
 Link ban chuka hai: https://zara-pata-karo.vercel.app. Abhi **demo mode** mein hai: koi phone nahi bajta, aur har phone ki apni private list hai. Naya Supabase database (`zara-pata-karo-db`) bhi juda hua hai.
 
-Asli calls chalu karne ke liye:
+Asli calls chalu karne ke liye project folder mein ye chalao:
 
-1. Vercel > zara-pata-karo > Settings > Environment Variables mein (Production) daalo: `CALL_PROVIDER=halloo`, `HALLOO_API_KEY`, `HALLOO_TRIGGER_PATH`, `HALLOO_WORKFLOW_ID`, `APP_PIN` (**naya PIN**, username wala nahi), aur `CRON_SECRET=` 16 se zyada akshar ka random secret.
-2. Dobara deploy karo: `vercel deploy --prod`
-3. Link phone par kholo, PIN daalo.
-4. App band ho tab bhi schedule chale, iske liye har minute ek timer chahiye. Vercel ka free timer din mein ek hi baar chalta hai, isliye Supabase mein Database > Extensions se `pg_cron` aur `pg_net` on karo, phir SQL editor mein ye chalao (dono jagah apni value daalo):
-
-```sql
-select cron.schedule('zara-pata-karo', '* * * * *', $$
-  select net.http_get(
-    url := 'https://APNA-APP.vercel.app/api/cron',
-    headers := '{"Authorization": "Bearer APNA_CRON_SECRET"}'::jsonb,
-    timeout_milliseconds := 30000)
-$$);
+```powershell
+npm run go-live
 ```
+
+Ye naya PIN poochega (type karte waqt dikhega nahi), phir poochega ki link wale sab log bina PIN call kar sakte hain ya nahi. Baaki khud karta hai: `.env.local` ki calling key Vercel mein daalna, deploy, aur har minute wala timer (Supabase `pg_cron`). Uske baad apni list `LINK/#/pin` par kholo.
 
 ## Sabke liye kholna (bina PIN, bina sign-up)
 
-`OPEN_ACCESS=1` daalo. Phir link kholne wala koi bhi 10 second mein call kar sakta hai. Call **aapke** Halloo credits se jayegi.
+`npm run go-live` mein "y" bolo (`OPEN_ACCESS=1`). Phir link kholne wala koi bhi 10 second mein call kar sakta hai. Call **aapke** Halloo credits se jayegi.
 
 - Har phone ki apni private list. Ek phone doosre ke log ya jawab nahi dekh sakta.
 - Ek phone se din mein 5 call, ek number par sab guests milakar 3, sab guests ki total 25. Subah 8 se raat 9 tak.
