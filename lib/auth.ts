@@ -20,11 +20,13 @@ export const pinNeeded = () => providerName() !== "demo" || !!pin();
  * A guest needs no sign-up. Their phone holds a long random key, and only its fingerprint is stored here.
  */
 export async function whoami(): Promise<string | null> {
-  if (!pinNeeded()) return OWNER;
+  // A public demo link has no PIN, so each visitor gets a list of their own instead of one everybody can read.
+  const publicDemo = !pinNeeded() && !!process.env.VERCEL;
+  if (!pinNeeded() && !publicDemo) return OWNER;
   const jar = await cookies();
   const c = jar.get(COOKIE)?.value;
   if (pin() && c && same(c, token())) return OWNER;
-  if (!openAccess()) return null;
+  if (!openAccess() && !publicDemo) return null;
   let key = jar.get(GUEST)?.value;
   if (!key || !/^[a-f0-9]{48}$/.test(key)) key = randomBytes(24).toString("hex");
   // Set again on every visit, so a list in daily use never expires.

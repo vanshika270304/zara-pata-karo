@@ -7,6 +7,9 @@ export function providerName(): ProviderName {
   return p === "halloo" || p === "bolna" ? p : "demo";
 }
 
+/** Vercel's Supabase add-on calls it POSTGRES_URL. The part after "?" is for other drivers, and ours would send it on as a setting. */
+export const databaseUrl = () => (process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim().split("?")[0];
+
 /** Everything still missing before this setup may place a call. Names only, never values. */
 export function missingSetup(): string[] {
   const need: Record<ProviderName, string[]> = {
@@ -17,7 +20,7 @@ export function missingSetup(): string[] {
   const p = providerName();
   const missing = need[p].filter((k) => !process.env[k]?.trim());
   if (p !== "demo" && (process.env.APP_PIN || "").trim().length < 6) missing.push("APP_PIN (kam se kam 6 digit)");
-  if (process.env.VERCEL && !process.env.DATABASE_URL) missing.push("DATABASE_URL");
+  if (process.env.VERCEL && !databaseUrl()) missing.push("DATABASE_URL");
   return missing;
 }
 

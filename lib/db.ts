@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { databaseUrl } from "./config.ts";
 
 type Row = Record<string, any>;
 export interface Db { q<T = Row>(text: string, params?: unknown[]): Promise<T[]> }
@@ -37,7 +38,7 @@ const SCHEMA = [
 ];
 
 async function open(): Promise<Db> {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = databaseUrl();
   let db: Db;
   if (url) {
     const { default: postgres } = await import("postgres");
